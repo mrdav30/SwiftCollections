@@ -1,5 +1,14 @@
 # SwiftCollections Migration Guide
 
+## Unreleased Chronicler.Diagnostics guard update
+
+Standard and Lean core builds now require a `Chronicler.Diagnostics` version
+with `ChronicleGuard.ThrowIfCopyOffsetInvalid`. Until that version is published,
+build against the matching sibling source with `UseLocalLsfStack=true`. Update
+the package minimum before releasing either core variant. An empty collection
+can still copy to the end of a destination array, and lists can still insert
+at `Count`.
+
 ## Migrating from v8 to v9
 
 ### FixedMathSharp v9 dependency alignment

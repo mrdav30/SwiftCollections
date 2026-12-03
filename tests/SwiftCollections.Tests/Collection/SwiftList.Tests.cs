@@ -983,12 +983,19 @@ public class SwiftListTests
     }
 
     [Fact]
-    public void CopyTo_ShouldThrowExceptionIfArrayIndexIsOutOfRange()
+    public void CopyTo_EndOffset_ShouldAllowEmptyCopyAndRejectInsufficientSpace()
     {
-        var list = new SwiftList<int> { 1, 2, 3 };
-        var array = new int[3];
+        var list = new SwiftList<int>();
+        int[] array = { 99 };
 
-        Assert.Throws<ArgumentException>(() => list.CopyTo(array, 2));
+        list.CopyTo(array, array.Length);
+        list.CopyTo((Array)array, array.Length);
+        Assert.Throws<ArgumentOutOfRangeException>("arrayIndex", () => list.CopyTo(array, array.Length + 1));
+
+        list.Insert(0, 42);
+        Assert.Throws<ArgumentException>("array", () => list.CopyTo(array, array.Length));
+        Assert.Throws<ArgumentException>("array", () => list.CopyTo((Array)array, array.Length));
+        Assert.Equal(99, array[0]);
     }
 
     [Fact]

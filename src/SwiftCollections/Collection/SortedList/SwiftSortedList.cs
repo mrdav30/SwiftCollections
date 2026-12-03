@@ -395,7 +395,7 @@ public partial class SwiftSortedList<T> : IStateBacked<SwiftArrayState<T>>, ISwi
 
     private void Insert(T item, int index)
     {
-        ChronicleGuard.ThrowIfArrayIndexInvalid(index, _count, nameof(index));
+        ChronicleGuard.ThrowIfArgumentOutOfRange((uint)index > (uint)_count, index, nameof(index), "Array index is out of range.");
         if (_count == _innerArray.Length)
             Resize(_innerArray.Length * 2);
 
@@ -1079,7 +1079,7 @@ public partial class SwiftSortedList<T> : IStateBacked<SwiftArrayState<T>>, ISwi
     public void CopyTo(T[] array, int arrayIndex)
     {
         ChronicleGuard.ThrowIfNull(array, nameof(array));
-        ChronicleGuard.ThrowIfArrayIndexInvalid(arrayIndex, array.Length, nameof(arrayIndex));
+        ChronicleGuard.ThrowIfCopyOffsetInvalid(arrayIndex, array.Length, nameof(arrayIndex));
         ChronicleGuard.ThrowIfArgument(array.Length - arrayIndex < _count, nameof(array), "The target array is too small.");
 
         Array.Copy(_innerArray, _offset, array, arrayIndex, _count);
@@ -1105,7 +1105,7 @@ public partial class SwiftSortedList<T> : IStateBacked<SwiftArrayState<T>>, ISwi
     public void CopyTo(Array array, int arrayIndex)
     {
         ChronicleGuard.ThrowIfNull(array, nameof(array));
-        ChronicleGuard.ThrowIfArrayIndexInvalid(arrayIndex, array.Length, nameof(arrayIndex));
+        ChronicleGuard.ThrowIfCopyOffsetInvalid(arrayIndex, array.Length, nameof(arrayIndex));
         ChronicleGuard.ThrowIfArgument(array.Length - arrayIndex < _count, nameof(array), "The target array is too small.");
 
         Array.Copy(_innerArray, _offset, array, arrayIndex, _count);

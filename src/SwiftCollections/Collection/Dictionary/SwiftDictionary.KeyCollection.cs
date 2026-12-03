@@ -110,7 +110,7 @@ public partial class SwiftDictionary<TKey, TValue>
         public void CopyTo(TKey[] array, int arrayIndex)
         {
             ChronicleGuard.ThrowIfNull(array, nameof(array));
-            ChronicleGuard.ThrowIfArrayIndexInvalid(arrayIndex, array.Length);
+            ChronicleGuard.ThrowIfCopyOffsetInvalid(arrayIndex, array.Length);
             ChronicleGuard.ThrowIfArgument(array.Length - arrayIndex < _dictionary._count, nameof(array), "Insufficient space in the target array.");
 
             Entry[] entries = _dictionary._entries;
@@ -135,7 +135,7 @@ public partial class SwiftDictionary<TKey, TValue>
             ChronicleGuard.ThrowIfNull(array, nameof(array));
             ChronicleGuard.ThrowIfArgument(array.Rank != 1, nameof(array), "Multidimensional array not supported");
             ChronicleGuard.ThrowIfArgument(array.GetLowerBound(0) != 0, nameof(array), "Non-zero lower bound");
-            ChronicleGuard.ThrowIfArrayIndexInvalid(arrayIndex, array.Length);
+            ChronicleGuard.ThrowIfCopyOffsetInvalid(arrayIndex, array.Length);
             ChronicleGuard.ThrowIfArgument(array.Length - arrayIndex < _dictionary._count, nameof(array), "Insufficient space in the target array.");
 
             if (array is TKey[] keysArray)

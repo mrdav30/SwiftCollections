@@ -745,7 +745,7 @@ public sealed partial class SwiftSlotMap<T> : IStateBacked<SwiftSlotMapState<T>>
     public void CopyTo(T[] array, int arrayIndex)
     {
         ChronicleGuard.ThrowIfNull(array, nameof(array));
-        ChronicleGuard.ThrowIfArrayIndexInvalid(arrayIndex, array.Length);
+        ChronicleGuard.ThrowIfCopyOffsetInvalid(arrayIndex, array.Length);
         ChronicleGuard.ThrowIfArgument(array.Length - arrayIndex < _count, nameof(array), "The array is not large enough to hold the elements.");
 
         uint count = 0;
@@ -773,7 +773,7 @@ public sealed partial class SwiftSlotMap<T> : IStateBacked<SwiftSlotMapState<T>>
         ChronicleGuard.ThrowIfNull(array, nameof(array));
         ChronicleGuard.ThrowIfArgument((uint)array.Rank != 1, nameof(array), "Array must be single dimensional.");
         ChronicleGuard.ThrowIfArgument((uint)array.GetLowerBound(0) != 0, nameof(array), "Array must have zero-based indexing.");
-        ChronicleGuard.ThrowIfArrayIndexInvalid(arrayIndex, array.Length);
+        ChronicleGuard.ThrowIfCopyOffsetInvalid(arrayIndex, array.Length);
         ChronicleGuard.ThrowIfArgument(array.Length - arrayIndex < _count, nameof(array), "The array is not large enough to hold the elements.");
 
         try
