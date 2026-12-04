@@ -24,7 +24,7 @@ All runtime packages target `netstandard2.1` and `net10.0`. Pair standard
 companions with standard dependencies, and Lean companions with Lean
 dependencies. The companion brings the matching core collection and
 FixedMathSharp dependencies. The current companion requires core `9.1.0` or
-newer and FixedMathSharp `9.1.0`. See the
+newer and FixedMathSharp `9.1.1`. See the
 [migration guide](https://github.com/mrdav30/SwiftCollections/blob/main/docs/MIGRATION.md#migrating-to-v910)
 when updating an existing dependency graph.
 
