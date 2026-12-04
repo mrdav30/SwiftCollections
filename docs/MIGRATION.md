@@ -1,27 +1,68 @@
 # SwiftCollections Migration Guide
 
-## Unreleased Chronicler.Diagnostics guard update
+## Migrating to v9.1.0
 
-Standard and Lean core builds now require a `Chronicler.Diagnostics` version
-with `ChronicleGuard.ThrowIfCopyOffsetInvalid`. Until that version is published,
-build against the matching sibling source with `UseLocalLsfStack=true`. Update
-the package minimum before releasing either core variant. An empty collection
-can still copy to the end of a destination array, and lists can still insert
-at `Count`.
+### Match the package profile and rebuild
+
+Both SwiftCollections core profiles now require Chronicler 2.0.0. Standard uses
+`Chronicler.Core` and `Chronicler.Diagnostics`. Lean uses
+`Chronicler.Core.Lean`, `Chronicler.MemoryPackShim`, and
+`Chronicler.Diagnostics`.
+
+The FixedMathSharp companion now requires the matching SwiftCollections core
+9.1.0 and FixedMathSharp 9.1.0 packages. Upgrade the companion and core
+together. Update any explicit Chronicler 1.x references to the matching 2.0.0
+packages. Rebuild any assembly compiled against the removed guard, including
+adapters. Older SwiftCollections binaries also call that guard and must be
+replaced before deploying Diagnostics 2.0.0.
+
+### Replace the removed guard
+
+Use `ThrowIfElementIndexInvalid` before indexing an existing element. Use
+`ThrowIfCopyOffsetInvalid` before copying and check the remaining space
+separately. An empty copy may start at the destination's length. For an insert
+position that allows appending, continue to accept `0 <= index <= Count`.
+
+```csharp
+ChronicleGuard.ThrowIfElementIndexInvalid(index, items.Length);
+
+ChronicleGuard.ThrowIfCopyOffsetInvalid(offset, destination.Length);
+if (count < 0 || count > destination.Length - offset)
+    throw new ArgumentOutOfRangeException(nameof(count));
+```
+
+See the
+[Chronicler migration guide](https://github.com/mrdav30/Chronicler/blob/v2.0.0/docs/MIGRATION.md#migrating-to-v200)
+and
+[FixedMathSharp migration guide](https://github.com/mrdav30/FixedMathSharp/blob/v9.1.0/docs/MIGRATION.md#migrating-to-v910)
+for upstream contracts.
+
+### Replace bundled DLLs together
+
+For hosts that vendor DLLs, deploy the new `SwiftCollections.dll`,
+`Chronicler.dll`, and `Chronicler.Diagnostics.dll` as one set. Include
+`Chronicler.MemoryPackShim.dll` in Lean or the matching MemoryPack runtime in
+Standard. For fixed-point queries, include the matching profile of
+`SwiftCollections.FixedMathSharp.dll` and `FixedMathSharp.dll`. Rebuild host
+adapters against that set. Unity packages follow the separate
+[SwiftCollections-Unity release](https://github.com/mrdav30/SwiftCollections-Unity).
+
+Saved data written by SwiftCollections 9.0.1 loads directly in 9.1.0. For older
+formats, follow the relevant migration below.
 
 ## Migrating from v8 to v9
 
 ### FixedMathSharp v9 dependency alignment
 
-The companion also requires the matching Standard or Lean SwiftCollections core
-package at `9.0.0` or newer. Publish the required core packages before releasing
-the companion; an older core does not provide all query support used by the
-current companion.
+The v9.0.x companion requires the matching Standard or Lean SwiftCollections
+core package at `9.0.0` or newer. Publish the required core packages before
+releasing the companion; an older core does not provide all query support used
+by the v9.0.x companion.
 
-The FixedMathSharp companion now requires `FixedMathSharp` 9.0.0, or
-`FixedMathSharp.Lean` 9.0.0 for Lean. Its 2D bounds adapter uses the exact
-`FixedBoundArea.Area` and `GetAreaExpansionCost` APIs introduced in v9. The core
-SwiftCollections package still has no FixedMathSharp dependency.
+The v9.0.x companion requires `FixedMathSharp` 9.0.0, or `FixedMathSharp.Lean`
+9.0.0 for Lean. Its 2D bounds adapter uses the exact `FixedBoundArea.Area` and
+`GetAreaExpansionCost` APIs introduced in v9. The core SwiftCollections package
+still has no FixedMathSharp dependency.
 
 Update the matching Standard or Lean family and rebuild consumers against the
 resolved package graph. `UseLocalLsfStack=true` selects sibling source projects;
@@ -81,9 +122,9 @@ duplicate equal keys/items/reverse values under restored rules; HashSet retains
 its state-path behavior of skipping null items.
 
 See
-[hash equality persistence](api/guides/serialization-and-diagnostics.md#preserve-hash-equality-during-serialization)
+[hash equality persistence](site/guides/serialization-and-diagnostics.md#preserve-hash-equality-during-serialization)
 and
-[sorted-list persistence](api/guides/serialization-and-diagnostics.md#preserve-sorted-list-ordering-during-serialization)
+[sorted-list persistence](site/guides/serialization-and-diagnostics.md#preserve-sorted-list-ordering-during-serialization)
 for registration, closed JSON metadata, formatter bootstrap and failure
 contracts.
 
@@ -137,7 +178,7 @@ The slot-based collections now use names that describe their ownership model:
 `SwiftTicket` containing an index and generation; pass that ticket back for
 lookup and removal. Both maps issue their own identities. Use
 `SwiftSparseMap<T>` when another system already owns the integer IDs. See the
-[selection guide and examples](api/guides/collections.md#who-issues-the-identity).
+[selection guide and examples](site/guides/collections.md#who-issues-the-identity).
 
 Replace the old names and rebuild consumers and adapters; there are no aliases
 or forwarding wrappers. Ticket-map methods now name their identity parameter
@@ -206,7 +247,7 @@ operation on types that support it.
 `SwiftTicketMap<T>` also gains `Clear()` and the explicit cleanup overload.
 Clearing invalidates live tickets and preserves generation history; saving and
 restoring a cleared map preserves subsequent ticket allocation. See
-[Collections and clearing](api/guides/collections.md#clearing-and-retained-references)
+[Collections and clearing](site/guides/collections.md#clearing-and-retained-references)
 for the complete ownership and cost guidance.
 
 ### Enumerator corrections
@@ -228,6 +269,6 @@ the corrections preserve the generic iteration sequence.
 these identities for releases or restore the previous numeric source overrides.
 
 Use matching sibling revisions and the commands in
-[CONTRIBUTING.md](../CONTRIBUTING.md#coordinated-source-development). Package
-mode remains the release-validation path; source-mode packages are development
+[CONTRIBUTING.md](../CONTRIBUTING.md#set-up-build-and-test). Package mode
+remains the release-validation path; source-mode packages are development
 artifacts.

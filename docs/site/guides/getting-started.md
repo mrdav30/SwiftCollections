@@ -14,19 +14,18 @@ from explicit storage, iteration, and ownership choices. See the
 dotnet add package SwiftCollections
 ```
 
-| Need                                             | Package                                |
-| ------------------------------------------------ | -------------------------------------- |
-| Core collections with MemoryPack                 | `SwiftCollections`                     |
-| Core collections without the MemoryPack runtime  | `SwiftCollections.Lean`                |
-| Fixed-point spatial queries                      | `SwiftCollections.FixedMathSharp`      |
-| Fixed-point queries on the Lean dependency graph | `SwiftCollections.FixedMathSharp.Lean` |
+- Core collections with MemoryPack use `SwiftCollections`.
+- Core collections without MemoryPack use `SwiftCollections.Lean`.
+- Fixed-point spatial queries use `SwiftCollections.FixedMathSharp`.
+- Fixed-point spatial queries without MemoryPack use
+  `SwiftCollections.FixedMathSharp.Lean`.
 
 All runtime packages target `netstandard2.1` and `net10.0`. Pair standard
 companions with standard dependencies, and Lean companions with Lean
 dependencies. The companion brings the matching core collection and
-FixedMathSharp dependencies. The current companion requires core `9.0.0` or
-newer and FixedMathSharp `9.0.0`; see the
-[migration guide](https://github.com/mrdav30/SwiftCollections/blob/main/docs/MIGRATION.md#fixedmathsharp-v9-dependency-alignment)
+FixedMathSharp dependencies. The current companion requires core `9.1.0` or
+newer and FixedMathSharp `9.1.0`. See the
+[migration guide](https://github.com/mrdav30/SwiftCollections/blob/main/docs/MIGRATION.md#migrating-to-v910)
 when updating an existing dependency graph.
 
 ## 2. Use generation-checked handles

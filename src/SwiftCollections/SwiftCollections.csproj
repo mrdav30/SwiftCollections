@@ -76,12 +76,12 @@
 	<!-- Dependencies and Package References -->
 	<ItemGroup Condition="'$(DisableMemoryPack)' != 'true'">
 		<PackageReference Include="MemoryPack" Version="1.21.4" />
-		<PackageReference Include="Chronicler.Core" Version="1.0.0" Condition="'$(UseLocalLsfStack)' != 'true'" />
+		<PackageReference Include="Chronicler.Core" Version="2.0.0" Condition="'$(UseLocalLsfStack)' != 'true'" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(DisableMemoryPack)' == 'true'">
-		<PackageReference Include="Chronicler.Core.Lean" Version="1.0.0" Condition="'$(UseLocalLsfStack)' != 'true'" />
-		<PackageReference Include="Chronicler.MemoryPackShim" Version="1.0.0" Condition="'$(UseLocalLsfStack)' != 'true'" />
+		<PackageReference Include="Chronicler.Core.Lean" Version="2.0.0" Condition="'$(UseLocalLsfStack)' != 'true'" />
+		<PackageReference Include="Chronicler.MemoryPackShim" Version="2.0.0" Condition="'$(UseLocalLsfStack)' != 'true'" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(UseLocalLsfStack)' == 'true'">
@@ -103,7 +103,7 @@
 		<None Include="..\..\COPYRIGHT" Pack="true" PackagePath="\" Visible="false" />
 		<None Include="..\..\NOTICE" Pack="true" PackagePath="\" Visible="false" />
 		<None Include="..\..\LICENSE" Pack="true" PackagePath="\" Visible="false" />
-		<None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
+		<None Include="README.md" Pack="true" PackagePath="\" Visible="false" />
 		<None Include="..\..\icon.png" Pack="true" PackagePath="\" Visible="false" />
 		<None Remove=".gitignore" />
 	</ItemGroup>
@@ -115,7 +115,7 @@
 
 
 	<ItemGroup Condition="'$(UseLocalLsfStack)' != 'true'">
-		<PackageReference Include="Chronicler.Diagnostics" Version="1.0.0" />
+		<PackageReference Include="Chronicler.Diagnostics" Version="2.0.0" />
 	</ItemGroup>
 	<ItemGroup Condition="'$(UseLocalLsfStack)' == 'true'">
 		<ProjectReference Include="..\..\..\Chronicler\src\Chronicler.Diagnostics\Chronicler.Diagnostics.csproj"

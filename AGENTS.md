@@ -29,7 +29,7 @@ Priorities:
 Read these before making non-trivial changes:
 
 1. `README.md` for the public front door and package orientation.
-2. `docs/api/guides/OVERVIEW.md` for the collection, spatial query,
+2. `docs/site/guides/OVERVIEW.md` for the collection, spatial query,
    serialization, and diagnostics map.
 3. `SwiftCollections.slnx` and the relevant `*.csproj` files. They are the
    source of truth for compiled projects, package shape, and target frameworks.
@@ -69,8 +69,8 @@ Keep these aligned whenever behavior, public API, package variants, or workflow
 expectations change:
 
 - `README.md`
-- `docs/api/guides/OVERVIEW.md` and the DocFX source and configuration under
-  `docs/api`
+- `docs/site/guides/OVERVIEW.md` and the DocFX source and configuration under
+  `docs/site`
 - `docs/complexity-exceptions.md`
 - `docs/feature-work/feature-work-overview.md` for feature scope and plan status
 - `docs/feature-work/issue-tracker.md` for bug intake and resolution evidence
@@ -95,7 +95,7 @@ expectations change:
 | `tests/SwiftCollections.Tests`                | Core xUnit v3 tests                                    | References only the core runtime assembly and mirrors its source areas.                                                                                           |
 | `tests/SwiftCollections.FixedMathSharp.Tests` | Companion xUnit v3 tests                               | References the FixedMathSharp companion and can validate it against a published core package.                                                                     |
 | `tests/SwiftCollections.Benchmarks`           | BenchmarkDotNet benchmarks                             | Alias-based runner supports `list`, `dictionary`, `query`, `all`, and other selections.                                                                           |
-| `docs/api`                                    | Branded DocFX landing page, conceptual guides, and API | Publishes both runtime assemblies; generated `obj` output is ignored.                                                                                             |
+| `docs/site`                                   | Branded DocFX landing page, conceptual guides, and API | Publishes both runtime assemblies; generated `obj` output is ignored.                                                                                             |
 | `.assets/scripts`                             | PowerShell release/version helpers                     | Requires PowerShell and GitVersion.Tool.                                                                                                                          |
 
 Ignore generated output when reviewing structure:
@@ -170,7 +170,7 @@ Use the right container for the ownership model:
 | Dense unique-value iteration with hash-backed membership             | `SwiftPackedSet<T>`                              |
 | Arbitrary, huge, or widely sparse integer IDs                        | `SwiftHashSet<int>` or `SwiftDictionary<int, T>` |
 
-Keep the [collection-selection guide](docs/api/guides/collections.md) as the
+Keep the [collection-selection guide](docs/site/guides/collections.md) as the
 canonical explanation of these choices. A ticket's meaning belongs to its
 issuer: SwiftTicketMap permits matching default tokens and finite generation
 wrap, while SwiftDenseTicketMap rejects default tokens and retires exhausted
@@ -277,8 +277,9 @@ C# 14 is the default language version; runtime projects override it to C# 11 for
   identities; private nested helpers may stay with their owner.
 - Authored C# files under `src` carry the current filename/MIT license header.
   Test and benchmark files under `tests` do not carry license headers.
-- Keep conceptual documentation under `docs/api/guides`; preserve the existing
-  `guides/OVERVIEW.html` entry route. Do not hand-edit generated `docs/api/obj`.
+- Keep conceptual documentation under `docs/site/guides`; preserve the existing
+  `guides/OVERVIEW.html` entry route. Do not hand-edit generated
+  `docs/site/obj`.
 - DocFX consumes both standard `Release/net10.0` DLLs and adjacent XML files.
   Check emitted XML for both frameworks and Release/ReleaseLean separately;
   account for generated serializer APIs, synthesized members and hidden explicit
@@ -366,7 +367,7 @@ GitVersion's owning checkout path. Pass
 `-p:DisableTransitiveProjectReferences=true` globally on every source-mode
 restore/build/test command so inferred sibling references cannot lose explicit
 assembly identities; CI sets it to false in package mode. See
-[branch-specific CI dependencies](CONTRIBUTING.md#branch-specific-ci-dependencies).
+[branch-specific CI dependencies](docs/releasing.md#branch-specific-ci-dependencies).
 
 ## CI And Release Notes
 
@@ -381,8 +382,9 @@ assembly identities; CI sets it to false in package mode. See
   package family, and publishes those `.nupkg` artifacts to NuGet. Scoped
   companion releases run their tests against the configured published core
   package version.
-- Package metadata lives in the project files. Packaging includes `README.md`,
-  `LICENSE`, `NOTICE`, `COPYRIGHT`, and `icon.png` from the repo root.
+- Package metadata lives in the project files. Packaging includes the package
+  family's `README.md` and `LICENSE`, `NOTICE`, `COPYRIGHT`, and `icon.png` from
+  the repo root.
 - Generated build, test, coverage, package, and benchmark output must not be
   committed.
 
@@ -397,7 +399,7 @@ assembly identities; CI sets it to false in package mode. See
 - Run relevant build/tests before finishing.
 - Run benchmarks when changing a measured hot path or making a performance
   claim.
-- Update README, `docs/api/guides/OVERVIEW.md`, package metadata, or complexity
+- Update README, `docs/site/guides/OVERVIEW.md`, package metadata, or complexity
   exceptions when the public API, package shape, workflow, or performance story
   changes.
 

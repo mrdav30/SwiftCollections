@@ -54,9 +54,9 @@ Standard/Lean and both target assets pass strict full coverage, closed JSON
 metadata and cross-target replay. Actual Unity Mono and High-stripping IL2CPP
 checks pass for both variants. The completed plan retains storage measurements,
 bounded timing evidence and verification limits. The
-[collection guide](../api/guides/collections.md#optional-components-under-one-issuer)
+[collection guide](../site/guides/collections.md#optional-components-under-one-issuer)
 explains the joined update, ownership boundary and storage budget; the
-[serialization guide](../api/guides/serialization-and-diagnostics.md#persist-externally-issued-ticket-entries)
+[serialization guide](../site/guides/serialization-and-diagnostics.md#persist-externally-issued-ticket-entries)
 owns persistence guidance. Automatic ECS coordination, issuer callbacks and
 consumer migrations remain outside scope.
 
@@ -68,7 +68,7 @@ removal, terminal-generation retirement and validated state preserving future
 reuse. Standard/Lean and both target assets pass strict full coverage; selected
 JSON/MemoryPack closures also pass Mono and High-stripping IL2CPP.
 
-The [collection guide](../api/guides/collections.md#who-issues-the-identity)
+The [collection guide](../site/guides/collections.md#who-issues-the-identity)
 compares identity ownership, slot-backed lookup, dense iteration, equality,
 borrowing and externally owned IDs. The completed plan retains hardening,
 performance/storage controls and verification limits. Consumer migrations and
@@ -87,7 +87,7 @@ boxing. Standard/Lean and both target frameworks pass strict full coverage;
 Windows x64 Unity Editor/Mono and High-stripping IL2CPP smoke checks verify the
 fixed-point and custom-backend paths. The plan retains measured tradeoffs,
 source revisions, verification limits and the cross-repo CI pin reminder. The
-[spatial query guide](../api/guides/spatial-queries.md) owns current usage and
+[spatial query guide](../site/guides/spatial-queries.md) owns current usage and
 caller contracts.
 
 ### Comparer Persistence
@@ -96,7 +96,7 @@ caller contracts.
 — implemented comparison-aware persistence for sorted lists and hash owners,
 including inherited collections, explicit custom factories and Standard/Lean
 support. The
-[serialization guide](../api/guides/serialization-and-diagnostics.md) owns
+[serialization guide](../site/guides/serialization-and-diagnostics.md) owns
 current usage and compatibility contracts.
 
 The archived plan retains decisions, phase verification and historical tracking

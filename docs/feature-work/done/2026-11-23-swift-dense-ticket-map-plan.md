@@ -497,11 +497,11 @@ differences or claim equivalence from overlapping timings.
 ## Documentation hardening and collection selection
 
 Make collection choice an explicit Phase 3 deliverable. Extend the existing
-[collections guide](../../api/guides/collections.md), including its decision
+[collections guide](../../site/guides/collections.md), including its decision
 diagram, specialized-container table and
-[identity ownership examples](../../api/guides/collections.md#who-issues-the-identity).
+[identity ownership examples](../../site/guides/collections.md#who-issues-the-identity).
 Keep one canonical explanation there, linked from README and the
-[overview](../../api/guides/OVERVIEW.md); avoid another competing selection
+[overview](../../site/guides/OVERVIEW.md); avoid another competing selection
 guide. Phase 0 outlines these choices alongside the API contract, and
 implementation phases add XML contracts as each surface lands.
 
@@ -1088,7 +1088,7 @@ position/writer output and custom payload callback side effects are not rolled
 back on failure.
 
 The
-[serialization guide](../../api/guides/serialization-and-diagnostics.md#preserve-dense-ticket-identity-and-reuse)
+[serialization guide](../../site/guides/serialization-and-diagnostics.md#preserve-dense-ticket-identity-and-reuse)
 owns the evergreen schema, capture synchronization, copy/failure semantics and
 closed JSON/MemoryPack bootstrap examples. Explicit converters are registered
 before metadata is requested, overriding the owner's reflection-based factory

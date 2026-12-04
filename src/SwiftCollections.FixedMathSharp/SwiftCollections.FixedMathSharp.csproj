@@ -8,7 +8,7 @@
 		<Configurations>Debug;Release;ReleaseLean</Configurations>
 		<DisableMemoryPack Condition="'$(DisableMemoryPack)' == ''">false</DisableMemoryPack>
 		<UsePublishedSwiftCollections Condition="'$(UsePublishedSwiftCollections)' == ''">false</UsePublishedSwiftCollections>
-		<SwiftCollectionsPackageVersion Condition="'$(SwiftCollectionsPackageVersion)' == ''">9.0.0</SwiftCollectionsPackageVersion>
+		<SwiftCollectionsPackageVersion Condition="'$(SwiftCollectionsPackageVersion)' == ''">9.1.0</SwiftCollectionsPackageVersion>
 		<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
 		<Deterministic>true</Deterministic>
 	</PropertyGroup>
@@ -72,11 +72,11 @@
 
 	<!-- Dependencies and Package References -->
 	<ItemGroup Condition="'$(DisableMemoryPack)' != 'true' And '$(UseLocalLsfStack)' != 'true'">
-		<PackageReference Include="FixedMathSharp" Version="9.0.0" />
+		<PackageReference Include="FixedMathSharp" Version="9.1.0" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(DisableMemoryPack)' == 'true' And '$(UseLocalLsfStack)' != 'true'">
-		<PackageReference Include="FixedMathSharp.Lean" Version="9.0.0" />
+		<PackageReference Include="FixedMathSharp.Lean" Version="9.1.0" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(UseLocalLsfStack)' == 'true'">
@@ -110,7 +110,7 @@
 		<None Include="..\..\COPYRIGHT" Pack="true" PackagePath="\" Visible="false" />
 		<None Include="..\..\NOTICE" Pack="true" PackagePath="\" Visible="false" />
 		<None Include="..\..\LICENSE" Pack="true" PackagePath="\" Visible="false" />
-		<None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
+		<None Include="README.md" Pack="true" PackagePath="\" Visible="false" />
 		<None Include="..\..\icon.png" Pack="true" PackagePath="\" Visible="false" />
 		<None Remove=".gitignore" />
 	</ItemGroup>
