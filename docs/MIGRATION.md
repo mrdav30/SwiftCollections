@@ -10,11 +10,18 @@ Both SwiftCollections core profiles now require Chronicler 2.0.0. Standard uses
 `Chronicler.Diagnostics`.
 
 The FixedMathSharp companion now requires the matching SwiftCollections core
-9.1.0 and FixedMathSharp 9.1.0 packages. Upgrade the companion and core
+9.1.0 and FixedMathSharp 9.1.1 packages. Upgrade the companion and core
 together. Update any explicit Chronicler 1.x references to the matching 2.0.0
 packages. Rebuild any assembly compiled against the removed guard, including
 adapters. Older SwiftCollections binaries also call that guard and must be
 replaced before deploying Diagnostics 2.0.0.
+
+### Seed FixedMathSharp random generators
+
+Seed `DeterministicRandom` before requesting bounded values. In FixedMathSharp
+9.1.1, an unseeded draw such as `default(DeterministicRandom).Next(3)` throws
+`InvalidOperationException`. Existing seeded sequences are preserved.
+[FixedMathSharp v9.1.1 release notes](https://github.com/mrdav30/FixedMathSharp/releases/tag/v9.1.1)
 
 ### Replace the removed guard
 
@@ -34,7 +41,7 @@ if (count < 0 || count > destination.Length - offset)
 See the
 [Chronicler migration guide](https://github.com/mrdav30/Chronicler/blob/v2.0.0/docs/MIGRATION.md#migrating-to-v200)
 and
-[FixedMathSharp migration guide](https://github.com/mrdav30/FixedMathSharp/blob/v9.1.0/docs/MIGRATION.md#migrating-to-v910)
+[FixedMathSharp migration guide](https://github.com/mrdav30/FixedMathSharp/blob/v9.1.1/docs/MIGRATION.md#migrating-to-v910)
 for upstream contracts.
 
 ### Replace bundled DLLs together
