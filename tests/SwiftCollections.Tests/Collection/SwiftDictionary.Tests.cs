@@ -1688,20 +1688,17 @@ public class SwiftDictionaryTests
         Assert.Equal(4095, swiftDictionary["key-4095"]);
     }
 
+    private const int RandomStringKeyCount = 1000;
+
     [Fact]
     public void Add_RandomStringKeys_AddsElements()
     {
         var dictionary = new SwiftDictionary<string, string>();
-        int itemCount = 1000;
         var keys = new HashSet<string>();
 
-        for (int i = 0; i < itemCount; i++)
+        for (int i = 0; i < RandomStringKeyCount; i++)
         {
-            string key;
-            do
-            {
-                key = TestHelper.GenerateRandomString(10);
-            } while (!keys.Add(key)); // Ensure unique keys
+            string key = GenerateUniqueRandomKey(keys.Add);
 
             string value = TestHelper.GenerateRandomString(20);
             dictionary.Add(key, value);
@@ -1709,7 +1706,7 @@ public class SwiftDictionaryTests
             Assert.Equal(value, dictionary[key]);
         }
 
-        Assert.Equal(itemCount, dictionary.Count);
+        Assert.Equal(RandomStringKeyCount, dictionary.Count);
     }
 
     [Fact]
@@ -1718,13 +1715,9 @@ public class SwiftDictionaryTests
         var dictionary = new SwiftDictionary<string, string>();
         var keys = new List<string>();
 
-        for (int i = 0; i < 1000; i++)
+        for (int i = 0; i < RandomStringKeyCount; i++)
         {
-            string key;
-            do
-            {
-                key = TestHelper.GenerateRandomString(10);
-            } while (dictionary.ContainsKey(key)); // Ensure unique keys
+            string key = GenerateUniqueRandomKey(key => !dictionary.ContainsKey(key));
 
             string value = TestHelper.GenerateRandomString(20);
             dictionary.Add(key, value);
@@ -1743,13 +1736,9 @@ public class SwiftDictionaryTests
         var dictionary = new SwiftDictionary<string, string>();
         var keys = new List<string>();
 
-        for (int i = 0; i < 1000; i++)
+        for (int i = 0; i < RandomStringKeyCount; i++)
         {
-            string key;
-            do
-            {
-                key = TestHelper.GenerateRandomString(10);
-            } while (dictionary.ContainsKey(key)); // Ensure unique keys
+            string key = GenerateUniqueRandomKey(key => !dictionary.ContainsKey(key));
 
             string value = TestHelper.GenerateRandomString(20);
             dictionary.Add(key, value);
@@ -1771,13 +1760,9 @@ public class SwiftDictionaryTests
         var dictionary = new SwiftDictionary<string, string>();
         var keyValuePairs = new Dictionary<string, string>();
 
-        for (int i = 0; i < 1000; i++)
+        for (int i = 0; i < RandomStringKeyCount; i++)
         {
-            string key;
-            do
-            {
-                key = TestHelper.GenerateRandomString(10);
-            } while (dictionary.ContainsKey(key)); // Ensure unique keys
+            string key = GenerateUniqueRandomKey(key => !dictionary.ContainsKey(key));
 
             string value = TestHelper.GenerateRandomString(20);
             dictionary.Add(key, value);
@@ -1790,6 +1775,19 @@ public class SwiftDictionaryTests
             Assert.True(found);
             Assert.Equal(kvp.Value, value);
         }
+    }
+
+    private static string GenerateUniqueRandomKey(Func<string, bool> accept)
+    {
+        // Allow a full fixture's worth of draws for one key before treating the generator as stalled.
+        for (int attempt = 0; attempt < RandomStringKeyCount; attempt++)
+        {
+            string key = TestHelper.GenerateRandomString(10);
+            if (accept(key))
+                return key;
+        }
+
+        throw new InvalidOperationException($"No unique random key after {RandomStringKeyCount} draws.");
     }
 
     [Fact]

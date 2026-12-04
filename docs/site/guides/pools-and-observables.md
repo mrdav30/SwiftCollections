@@ -39,10 +39,12 @@ safe for concurrent mutation.
 
 `SwiftObjectPool<T>.Clear()` and collection-pool `Clear()` remove only cached
 inactive objects. Outstanding rentals remain valid and counted by the same
-backing pool. Each object removed by object-pool clearing is deducted from
-`CountAll` before its destroy callback; if that callback throws, earlier
-removals remain completed and the remaining cached objects and rentals stay
-counted.
+backing pool. Object-pool clearing stops when the cache is empty or it has
+removed as many objects as were cached when the call began. If a destroy
+callback rents or returns objects, some objects can remain cached for reuse.
+Each removed object is deducted from `CountAll` before its destroy callback. If
+the callback throws, completed removals stay in effect and the remaining objects
+stay counted.
 
 Complete rentals before `Flush` or disposal, and before clearing a
 `SwiftArrayPool<T>`: array-pool clearing discards its length buckets, so later

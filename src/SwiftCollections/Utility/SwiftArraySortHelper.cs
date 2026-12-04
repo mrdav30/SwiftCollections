@@ -89,7 +89,7 @@ internal static class SwiftArraySortHelper
         int left = lo;
         int right = hi - 1;
 
-        while (true)
+        while (left < right)
         {
             while (comparer.Compare(array[++left], pivot) < 0)
             {
@@ -99,10 +99,8 @@ internal static class SwiftArraySortHelper
             {
             }
 
-            if (left >= right)
-                break;
-
-            Swap(array, left, right);
+            if (left < right)
+                Swap(array, left, right);
         }
 
         Swap(array, left, hi - 1);
@@ -214,7 +212,7 @@ internal static class SwiftArraySortHelper
         int left = lo;
         int right = hi - 1;
 
-        while (true)
+        while (left < right)
         {
             while (comparer.Compare(array[++left], pivot) < 0)
             {
@@ -224,10 +222,8 @@ internal static class SwiftArraySortHelper
             {
             }
 
-            if (left >= right)
-                break;
-
-            Swap(array, left, right);
+            if (left < right)
+                Swap(array, left, right);
         }
 
         Swap(array, left, hi - 1);

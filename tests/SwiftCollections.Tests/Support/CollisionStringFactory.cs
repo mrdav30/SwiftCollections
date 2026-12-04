@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 
 namespace SwiftCollections.Tests;
 
@@ -14,9 +15,13 @@ internal static class CollisionStringFactory
 
         var buckets = new Dictionary<int, List<string>>();
 
-        for (int i = 0; ; i++)
+        // One more candidate than all buckets can hold below count guarantees a collision group.
+        long bucketCount = 1L << BitOperations.PopCount(unchecked((uint)mask));
+        long candidateLimit = Math.Min(bucketCount * (count - 1L) + 1, (long)uint.MaxValue + 1);
+        for (long i = 0; i < candidateLimit; i++)
         {
-            string candidate = $"collision-{i}";
+            // Keep the original signed candidate order and stop before it repeats.
+            string candidate = $"collision-{unchecked((int)i)}";
             int bucket = comparer.GetHashCode(candidate) & mask;
 
             if (!buckets.TryGetValue(bucket, out List<string> values))
@@ -29,5 +34,7 @@ internal static class CollisionStringFactory
             if (values.Count == count)
                 return values.ToArray();
         }
+
+        throw new InvalidOperationException($"Could not find {count} distinct strings in one bucket for mask {mask}.");
     }
 }

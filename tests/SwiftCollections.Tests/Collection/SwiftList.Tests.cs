@@ -720,6 +720,23 @@ public class SwiftListTests
             Assert.True(list[i - 1] >= list[i]);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SortInPlace_AllEqualPartition_PreservesTieOrder(bool useStructComparer)
+    {
+        // Seventeen is the first size handled by partitioning rather than insertion sort.
+        var list = new SwiftList<int>(CreateAscendingRange(17));
+        var comparer = new AllEqualIntComparer();
+
+        if (useStructComparer)
+            list.SortInPlace(comparer);
+        else
+            list.SortInPlace((IComparer<int>)comparer);
+
+        Assert.Equal(new[] { 0, 14, 13, 12, 11, 10, 9, 15, 8, 6, 5, 4, 3, 2, 1, 7, 16 }, list.ToArray());
+    }
+
     [Fact]
     public void SortInPlace_OrganPipeInput_ShouldSortWithClassAndStructComparers()
     {
@@ -1345,6 +1362,11 @@ public class SwiftListTests
     private readonly struct DescendingIntStructComparer : IComparer<int>
     {
         public int Compare(int x, int y) => y.CompareTo(x);
+    }
+
+    private readonly struct AllEqualIntComparer : IComparer<int>
+    {
+        public int Compare(int x, int y) => 0;
     }
 
     private readonly struct ThrowingIntStructComparer : IComparer<int>

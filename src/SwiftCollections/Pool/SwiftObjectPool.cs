@@ -210,19 +210,19 @@ public sealed class SwiftObjectPool<T> : IDisposable, ISwiftObjectPool<T> where 
     }
 
     /// <summary>
-    /// Clears the inactive objects currently held by the pool, invoking the destroy action if configured.
+    /// Removes up to the starting inactive count, invoking the destroy action for each removal if configured.
     /// </summary>
     /// <remarks>
-    /// Removes cached inactive objects and invokes the destroy callback for them; active rentals are not
-    /// reclaimed and remain counted. Each removed object is deducted from CountAll before its destroy callback
-    /// runs. If that callback throws, the object remains removed and deducted; remaining cached objects and
-    /// active rentals remain counted, and earlier removals are not rolled back. Does nothing after disposal.
+    /// Stops when the cache is empty or the starting inactive count has been removed. A destroy callback
+    /// can rent or return objects and change which objects remain cached. Active rentals remain counted.
+    /// Each removal deducts the object from <see cref="CountAll"/> before invoking the callback. If a
+    /// callback throws, completed removals remain in effect. Does nothing after disposal.
     /// </remarks>
     public void Clear()
     {
         if (_disposed) return;
 
-        while (_pool.TryPop(out var obj))
+        for (int remaining = CountInactive; remaining > 0 && _pool.TryPop(out var obj); remaining--)
         {
             CountAll--;
             _actionOnDestroy?.Invoke(obj);

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace SwiftCollections.Pool.Tests
@@ -122,6 +124,73 @@ namespace SwiftCollections.Pool.Tests
 
                 Assert.Equal(new[] { (2, 1, 1), (1, 0, 1) }, observed);
                 pool.Release(active);
+            }
+        }
+
+        [Fact]
+        public async Task Clear_DestroyCallbackKeepsRefilling_StopsAfterInitialInactiveCount()
+        {
+            using var stopRefilling = new CancellationTokenSource();
+            int destroyCount = 0;
+            object replacement = null;
+            SwiftObjectPool<object> pool = null;
+            using (pool = new SwiftObjectPool<object>(() => new object(), actionOnDestroy: _ =>
+            {
+                destroyCount++;
+                if (!stopRefilling.Token.WaitHandle.WaitOne(1))
+                {
+                    replacement = pool.Rent();
+                    pool.Release(replacement);
+                }
+            }))
+            {
+                object active = pool.Rent();
+                object inactive = pool.Rent();
+                pool.Release(inactive);
+
+                var testCancellation = TestContext.Current.CancellationToken;
+                Task clear = Task.Run(pool.Clear, testCancellation);
+                try
+                {
+                    await clear.WaitAsync(TimeSpan.FromSeconds(2), testCancellation);
+                }
+                finally
+                {
+                    stopRefilling.Cancel();
+                    await clear;
+                }
+
+                Assert.Equal(1, destroyCount);
+                Assert.Equal(2, pool.CountAll);
+                Assert.Equal(1, pool.CountActive);
+                Assert.Equal(1, pool.CountInactive);
+                Assert.NotSame(inactive, replacement);
+                Assert.Same(replacement, pool.Rent());
+                pool.Release(replacement);
+                pool.Release(active);
+            }
+        }
+
+        [Fact]
+        public void Clear_DestroyCallbackRentsRemainingObject_LeavesRentalActive()
+        {
+            object rentedByCallback = null;
+            SwiftObjectPool<object> pool = null;
+            using (pool = new SwiftObjectPool<object>(() => new object(), actionOnDestroy: _ =>
+                rentedByCallback = pool.Rent()))
+            {
+                object first = pool.Rent();
+                object last = pool.Rent();
+                pool.Release(first);
+                pool.Release(last);
+
+                pool.Clear();
+
+                Assert.Same(first, rentedByCallback);
+                Assert.Equal(1, pool.CountAll);
+                Assert.Equal(1, pool.CountActive);
+                Assert.Equal(0, pool.CountInactive);
+                pool.Release(rentedByCallback);
             }
         }
 
