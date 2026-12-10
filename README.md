@@ -2,7 +2,7 @@
 
 ![SwiftCollections icon](https://raw.githubusercontent.com/mrdav30/SwiftCollections/main/icon.png)
 
-**High-performance collection library**
+**Deterministic storage and identity**
 
 [![Build](https://github.com/mrdav30/SwiftCollections/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/mrdav30/SwiftCollections/actions/workflows/build-and-test.yml)
 [![Coverage](https://mrdav30.github.io/SwiftCollections/coverage/badge_branchcoverage.svg)](https://mrdav30.github.io/SwiftCollections/coverage/)
