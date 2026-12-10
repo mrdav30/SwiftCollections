@@ -21,6 +21,15 @@ body {
   object-fit: contain;
 }
 
+#navbar .bi-discord::before {
+  /* Let the link title supply the accessible name. */
+  content: "\f300" / "";
+}
+
+.sc-package-table a {
+  overflow-wrap: anywhere;
+}
+
 .sc-hero {
   margin-block: 1rem 2.5rem;
   padding: clamp(1.5rem, 4vw, 3rem);

@@ -2,11 +2,12 @@
 
 ![SwiftCollections icon](https://raw.githubusercontent.com/mrdav30/SwiftCollections/main/icon.png)
 
+**High-performance collection library**
+
 [![Build](https://github.com/mrdav30/SwiftCollections/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/mrdav30/SwiftCollections/actions/workflows/build-and-test.yml)
-[![Coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fmrdav30.github.io%2FSwiftCollections%2Fcoverage%2FSummary.json&query=%24.summary.branchcoverage&suffix=%25&label=coverage&color=brightgreen)](https://mrdav30.github.io/SwiftCollections/coverage/)
-[![NuGet](https://img.shields.io/nuget/v/SwiftCollections.svg)](https://www.nuget.org/packages/SwiftCollections)
+[![Coverage](https://mrdav30.github.io/SwiftCollections/coverage/badge_branchcoverage.svg)](https://mrdav30.github.io/SwiftCollections/coverage/)
 [![License](https://img.shields.io/github/license/mrdav30/SwiftCollections.svg)](https://github.com/mrdav30/SwiftCollections/blob/main/LICENSE)
-[![API](https://img.shields.io/badge/docs-API-f4511e)](https://mrdav30.github.io/SwiftCollections/)
+[![API](https://img.shields.io/badge/docs-guides%20%26%20API-f4511e)](https://mrdav30.github.io/SwiftCollections/)
 [![Discord](https://img.shields.io/badge/discord-join%20community-5865F2?logo=discord&logoColor=white)](https://discord.gg/mhwK2QFNBA)
 
 SwiftCollections is an engine-agnostic .NET library for games, simulations, and
@@ -17,23 +18,13 @@ BVHs, spatial hashes, quadtrees, and octrees using caller-owned result buffers.
 
 ## Install
 
-**Core collections and System.Numerics queries**
+```bash
+dotnet add package SwiftCollections
+```
 
-- Standard  
-  `dotnet add package SwiftCollections`
-- Lean  
-  `dotnet add package SwiftCollections.Lean`
-
-**Fixed-point spatial queries**
-
-- Standard  
-  `dotnet add package SwiftCollections.FixedMathSharp`
-- Lean  
-  `dotnet add package SwiftCollections.FixedMathSharp.Lean`
-
-Choose one profile per application. Standard includes MemoryPack. Lean keeps
-JSON and explicit state support without the MemoryPack runtime. The fixed-point
-companion brings in the matching core and FixedMathSharp packages. Both profiles
+Compare the
+[package family](https://mrdav30.github.io/SwiftCollections/#pick-a-package-family)
+for Standard and Lean profiles and the FixedMathSharp companion. Both profiles
 target .NET Standard 2.1 and .NET 10.
 
 ## Learn more

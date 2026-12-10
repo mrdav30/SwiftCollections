@@ -37,27 +37,28 @@ description: API reference and guides for specialized, low-allocation .NET colle
 
 ## Pick a package family
 
-<div class="sc-card-grid">
-  <div class="sc-card">
-    <h3>Standard</h3>
-    <p><code>SwiftCollections</code> includes the core collections and
-    MemoryPack support.</p>
-  </div>
-  <div class="sc-card">
-    <h3>Lean</h3>
-    <p><code>SwiftCollections.Lean</code> keeps the collection APIs without the
-    MemoryPack runtime dependency.</p>
-  </div>
-  <div class="sc-card">
-    <h3><a href="xref:SwiftCollections.Query.FixedBoundVolume">FixedMathSharp</a></h3>
-    <p>Add the matching <code>SwiftCollections.FixedMathSharp</code> companion
-    for deterministic fixed-point query volumes.</p>
-  </div>
-  <div class="sc-card">
-    <h3><a href="https://github.com/mrdav30/SwiftCollections-Unity">Unity packages</a></h3>
-    <p>Use the maintained Unity host for serializable authoring adapters,
-    <code>Bounds</code> conversion, GameObject pooling, and samples.</p>
-  </div>
+All four packages target .NET Standard 2.1 and .NET 10. Choose Standard for
+MemoryPack support or Lean for JSON and explicit state without the MemoryPack
+runtime. Match the companion to your core profile.
+
+<div class="sc-package-table">
+
+| Packages                                                                                                                                                                                                                        | Use them for                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [SwiftCollections](https://www.nuget.org/packages/SwiftCollections)<br>[SwiftCollections<wbr>.Lean](https://www.nuget.org/packages/SwiftCollections.Lean)                                                                       | Core collections, pooling, and `System.Numerics` spatial queries |
+| [SwiftCollections<wbr>.FixedMathSharp](https://www.nuget.org/packages/SwiftCollections.FixedMathSharp)<br>[SwiftCollections<wbr>.FixedMathSharp<wbr>.Lean](https://www.nuget.org/packages/SwiftCollections.FixedMathSharp.Lean) | Deterministic fixed-point spatial queries                        |
+
+</div>
+
+For Unity authoring adapters, `Bounds` conversion, pooling, and samples, see
+[SwiftCollections-Unity](https://github.com/mrdav30/SwiftCollections-Unity).
+
+## Join the community
+
+Ask questions, share what you’re building, and talk with other LSF developers.
+
+<div class="sc-actions mb-4">
+  <a href="https://discord.gg/mhwK2QFNBA"><i class="bi bi-discord me-2" aria-hidden="true"></i>Join us on Discord</a>
 </div>
 
 ## Guides

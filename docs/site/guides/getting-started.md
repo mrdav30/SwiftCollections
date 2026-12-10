@@ -14,17 +14,10 @@ from explicit storage, iteration, and ownership choices. See the
 dotnet add package SwiftCollections
 ```
 
-- Core collections with MemoryPack use `SwiftCollections`.
-- Core collections without MemoryPack use `SwiftCollections.Lean`.
-- Fixed-point spatial queries use `SwiftCollections.FixedMathSharp`.
-- Fixed-point spatial queries without MemoryPack use
-  `SwiftCollections.FixedMathSharp.Lean`.
-
-All runtime packages target `netstandard2.1` and `net10.0`. Pair standard
-companions with standard dependencies, and Lean companions with Lean
-dependencies. The companion brings the matching core collection and
-FixedMathSharp dependencies. The current companion requires core `9.1.0` or
-newer and FixedMathSharp `9.1.1`. See the
+See the [package family](../index.md#pick-a-package-family) for the Standard and
+Lean packages. The FixedMathSharp companion brings in the matching core and
+FixedMathSharp profiles. Its NuGet listing shows the required dependency
+versions. See the
 [migration guide](https://github.com/mrdav30/SwiftCollections/blob/main/docs/MIGRATION.md#migrating-to-v910)
 when updating an existing dependency graph.
 
