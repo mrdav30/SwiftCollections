@@ -130,13 +130,13 @@ extraction remains a measured gate for indirection, storage and warm costs.
 
 Reuse
 [QueryKeyIndexMap](../../../src/SwiftCollections/Query/Shared/QueryKeyIndexMap.cs).
-The original `QueryTraversalScratch` was retired by the 2026-11-25 BVH follow-up;
-[SwiftBVH](../../../src/SwiftCollections/Query/BVH/SwiftBVH.cs) now reserves
-owner-held traversal storage with its node capacity.
-New shared ownership/extraction helpers must serve the existing 3D and new 2D
-owners in the same phase. Dimension-specific numeric helpers need an actual
-production consumer in their owning family. Do not rely on static-abstract
-interface dispatch or other newer-runtime features for netstandard2.1/Unity AOT
+The original `QueryTraversalScratch` was retired by the 2026-11-25 BVH
+follow-up; [SwiftBVH](../../../src/SwiftCollections/Query/BVH/SwiftBVH.cs) now
+reserves owner-held traversal storage with its node capacity. New shared
+ownership/extraction helpers must serve the existing 3D and new 2D owners in the
+same phase. Dimension-specific numeric helpers need an actual production
+consumer in their owning family. Do not rely on static-abstract interface
+dispatch or other newer-runtime features for netstandard2.1/Unity AOT
 compatibility; avoid reflection, per-operation boxing and delegate iteration.
 Keep a ledger of added/removed runtime lines and files, new owner objects,
 delegates, bytes per entry/cell/node, and duplicated mutation algorithms

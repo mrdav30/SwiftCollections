@@ -26,10 +26,10 @@ for a single family. Each project has Standard and Lean archives for
 separate. Relative paths start at the repository root.
 
 Only ZIPs survive staging cleanup. The helper leaves ordinary `bin` and `obj`
-files untouched, so packages there may be from an earlier build. For local
-NuGet inspection, follow the build and pack steps in the release workflow.
-Use a fresh package output directory and check the selected family's version
-and dependencies before publishing.
+files untouched, so packages there may be from an earlier build. For local NuGet
+inspection, follow the build and pack steps in the release workflow. Use a fresh
+package output directory and check the selected family's version and
+dependencies before publishing.
 
 | GitHub release tag                           | Packages                         |
 | -------------------------------------------- | -------------------------------- |
