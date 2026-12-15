@@ -12,13 +12,24 @@ dotnet-gitversion -output json -nofetch
 
 Use `MajorMinorPatch` for a stable release. `FullSemVer` can have a prerelease
 suffix. [GitVersion.yml](../GitVersion.yml) defines how conventional commits and
-`+semver:` directives influence the version. The local helper builds all four
-packages by default. For a scoped build, pass the family and stable version
+`+semver:` directives influence the version. The local helper builds both
+families by default. For a scoped build, pass the family and stable version
 explicitly.
 
 ```powershell
 ./.assets/scripts/set-version-and-build.ps1 -PackageFamily SwiftCollections.FixedMathSharp -Version 9.1.0
 ```
+
+The helper writes eight ZIPs to `artifacts/releases` for a full build or four
+for a single family. Each project has Standard and Lean archives for
+`netstandard2.1` and `net10.0`. Use `-OutputDirectory` to keep a candidate
+separate. Relative paths start at the repository root.
+
+Only ZIPs survive staging cleanup. The helper leaves ordinary `bin` and `obj`
+files untouched, so packages there may be from an earlier build. For local
+NuGet inspection, follow the build and pack steps in the release workflow.
+Use a fresh package output directory and check the selected family's version
+and dependencies before publishing.
 
 | GitHub release tag                           | Packages                         |
 | -------------------------------------------- | -------------------------------- |
@@ -49,8 +60,11 @@ Pass `-p:DisableTransitiveProjectReferences=true` globally to restore, build,
 and test. Build serially to avoid shared output races. Source builds use
 `0.0.0-sc-local-lsf`, `0.0.0-chronicler-local-lsf`, and `0.0.0-fms-local-lsf`
 for the respective package identities and `0.0.0.0` for assembly/file versions.
-The release helper rejects inherited source mode before it creates packages.
-Clear `UseLocalLsfStack` and restore before validating released dependencies.
+The ZIP helper explicitly selects published dependencies and the correct
+MemoryPack profile for each build, even in a source-mode shell. It checks
+assembly versions, XML documentation, dependency identities and the complete
+archive set before copying ZIPs. It leaves the caller's environment unchanged.
+For direct `dotnet` commands, select package mode explicitly and restore again.
 
 ## Validate the release candidate
 

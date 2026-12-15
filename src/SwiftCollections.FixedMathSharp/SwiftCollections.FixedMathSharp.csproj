@@ -20,14 +20,14 @@
 		<IncludeSymbols>true</IncludeSymbols>
 		<DebugType>portable</DebugType>
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
-		<DocumentationFile>bin\$(Configuration)\$(TargetFramework)\SwiftCollections.FixedMathSharp.xml</DocumentationFile>
+		<DocumentationFile Condition="'$(ArtifactsPath)' == ''">bin\$(Configuration)\$(TargetFramework)\SwiftCollections.FixedMathSharp.xml</DocumentationFile>
 	</PropertyGroup>
 
 	<!-- Output Settings -->
 	<PropertyGroup>
 		<AssemblyName>SwiftCollections.FixedMathSharp</AssemblyName>
 		<RootNamespace>SwiftCollections.FixedMathSharp</RootNamespace>
-		<OutputPath>bin\$(Configuration)</OutputPath>
+		<OutputPath Condition="'$(ArtifactsPath)' == ''">bin\$(Configuration)</OutputPath>
 	</PropertyGroup>
 
 	<!-- NuGet Packaging Metadata -->
@@ -72,11 +72,11 @@
 
 	<!-- Dependencies and Package References -->
 	<ItemGroup Condition="'$(DisableMemoryPack)' != 'true' And '$(UseLocalLsfStack)' != 'true'">
-		<PackageReference Include="FixedMathSharp" Version="9.1.2" />
+		<PackageReference Include="FixedMathSharp" Version="9.2.0" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(DisableMemoryPack)' == 'true' And '$(UseLocalLsfStack)' != 'true'">
-		<PackageReference Include="FixedMathSharp.Lean" Version="9.1.2" />
+		<PackageReference Include="FixedMathSharp.Lean" Version="9.2.0" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(UseLocalLsfStack)' == 'true'">

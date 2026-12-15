@@ -19,6 +19,9 @@ Sets an explicit stable version in X.Y.Z form. It is required for a scoped
 family and optional for All. When omitted for All, GitVersion supplies the
 version.
 
+.PARAMETER OutputDirectory
+ZIP destination relative to the repository root, or an absolute directory.
+
 .EXAMPLE
 .\.assets\scripts\set-version-and-build.ps1
 
@@ -39,108 +42,126 @@ param (
     [ValidateSet("All", "SwiftCollections", "SwiftCollections.FixedMathSharp")]
     [string]$PackageFamily = "All",
 
-    [string]$Version
+    [string]$Version,
+
+    [string]$OutputDirectory = "artifacts/releases"
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$startingLocation = Get-Location
-$stagingDir = $null
+. (Join-Path $PSScriptRoot "utilities.ps1")
 
+function Assert-ReleaseOutput {
+    param($Directory, $Project, $Metadata, [bool]$Lean, $CoreVersion, $MathVersion)
+
+    $assembly = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $Directory "$Project.dll"))
+    if ($assembly.Name -ne $Project -or $assembly.Version.ToString() -ne $Metadata.AssemblySemVer -or
+        !(Test-Path -LiteralPath (Join-Path $Directory "$Project.xml") -PathType Leaf)) {
+        throw "Expected $Project $($Metadata.AssemblySemVer) and XML documentation in $Directory."
+    }
+
+    $deps = Get-Content -LiteralPath (Join-Path $Directory "$Project.deps.json") -Raw | ConvertFrom-Json
+    $libraries = $deps.libraries.PSObject.Properties.Name
+    if ($libraries -notcontains "$Project/$($Metadata.MajorMinorPatch)" -or $libraries -match 'local-lsf') {
+        throw "Unexpected release identity or local dependency in $Directory."
+    }
+
+    $suffix = if ($Lean) { '.Lean' } else { '' }
+    if (![bool]($libraries -like "Chronicler.Core$suffix/*") -or
+        [bool]($libraries -like 'Chronicler.MemoryPackShim/*') -ne $Lean -or
+        [bool]($libraries -like 'MemoryPack.Core/*') -eq $Lean) {
+        throw "Unexpected serialization dependencies in $Directory."
+    }
+    if ($Project -eq 'SwiftCollections.FixedMathSharp' -and
+        ($libraries -notcontains "FixedMathSharp$suffix/$MathVersion" -or
+         $libraries -notcontains "SwiftCollections$suffix/$CoreVersion")) {
+        throw "Expected FixedMathSharp$suffix $MathVersion and SwiftCollections$suffix $CoreVersion in $Directory."
+    }
+}
+
+$plan = Resolve-ReleasePlan -PackageFamily $PackageFamily -Version $Version
+Push-Location -LiteralPath (Join-Path $PSScriptRoot '../..')
 try {
-    if (Get-ChildItem Env: | Where-Object { $_.Name -ieq 'UseLocalLsfStack' -and $_.Value -ieq 'true' }) {
-        throw "Release packaging requires published dependencies. Clear UseLocalLsfStack before running this script."
-    }
-
-    . (Join-Path $PSScriptRoot "utilities.ps1")
-
-    $releasePlan = Resolve-ReleasePlan -PackageFamily $PackageFamily -Version $Version
-    $solutionDir = Get-SolutionDirectory -StartPath $PSScriptRoot
-    Set-Location $solutionDir
-
-    if ($releasePlan.UseGitVersion) {
-        Ensure-GitVersion-Environment
+    if ($plan.UseGitVersion) {
+        $json = dotnet-gitversion -output json -nofetch
+        if ($LASTEXITCODE -ne 0) { throw 'GitVersion failed.' }
+        $metadata = $json | ConvertFrom-Json
+        if ($metadata.MajorMinorPatch -notmatch '^\d+\.\d+\.\d+$' -or !$metadata.AssemblySemVer -or
+            !$metadata.AssemblySemFileVer -or !$metadata.InformationalVersion) {
+            throw 'GitVersion returned incomplete release metadata.'
+        }
     } else {
-        Set-ReleaseVersionEnvironment -Version $releasePlan.Version
+        $metadata = @{
+            MajorMinorPatch = $plan.Version
+            AssemblySemVer = "$($plan.Version).0"
+            AssemblySemFileVer = "$($plan.Version).0"
+            InformationalVersion = $plan.Version
+        }
     }
 
-    $configurations = @("Release", "ReleaseLean")
-    $buildProperties = @{}
-    if ($releasePlan.UsePublishedSwiftCollections) {
-        $buildProperties.UsePublishedSwiftCollections = "true"
+    $target = 'SwiftCollections.slnx'
+    if ($plan.PackageFamily -ne 'All') {
+        $target = "src/$PackageFamily/$PackageFamily.csproj"
+    }
+    $coreVersion = $metadata.MajorMinorPatch
+    if ($plan.Projects -contains 'SwiftCollections.FixedMathSharp') {
+        [xml]$companion = Get-Content -Raw -LiteralPath 'src/SwiftCollections.FixedMathSharp/SwiftCollections.FixedMathSharp.csproj'
+        if ($plan.UsePublishedSwiftCollections) {
+            $coreVersion = $companion.SelectSingleNode('//SwiftCollectionsPackageVersion').InnerText
+        }
     }
 
-    foreach ($config in $configurations) {
-        foreach ($projectName in $releasePlan.Projects) {
-            $configurationOutput = Join-Path $solutionDir "src\$projectName\bin\$config"
-            if (Test-Path -LiteralPath $configurationOutput) {
-                Remove-Item -LiteralPath $configurationOutput -Recurse -Force
+    # Override development settings for this build only. Keep scoped companion builds on the published core.
+    $buildArgs = @(
+        '-p:UseLocalLsfStack=false'
+        '-p:DisableTransitiveProjectReferences=false'
+        "-p:UsePublishedSwiftCollections=$($plan.UsePublishedSwiftCollections)"
+        "-p:SwiftCollectionsPackageVersion=$coreVersion"
+        '-m:1'
+        '-p:BuildInParallel=false'
+        "-p:GitVersion_FullSemVer=$($metadata.MajorMinorPatch)"
+        "-p:GitVersion_AssemblySemVer=$($metadata.AssemblySemVer)"
+        "-p:GitVersion_AssemblySemFileVer=$($metadata.AssemblySemFileVer)"
+        "-p:GitVersion_InformationalVersion=$($metadata.InformationalVersion)"
+    )
+
+    $artifacts = New-Item -ItemType Directory -Path 'artifacts' -Force
+    $stage = New-Item -ItemType Directory -Path (Join-Path $artifacts.FullName ".release-$([guid]::NewGuid())")
+    try {
+        foreach ($config in 'Release', 'ReleaseLean') {
+            $lean = $config -eq 'ReleaseLean'
+            $build = Join-Path $stage.FullName $config
+            dotnet build $target -c $config --artifacts-path $build "-p:DisableMemoryPack=$lean" @buildArgs
+            if ($LASTEXITCODE -ne 0) { throw "$config build failed for $target." }
+
+            $label = $config.ToLowerInvariant()
+            $mathVersion = $null
+            if ($plan.Projects -contains 'SwiftCollections.FixedMathSharp') {
+                $mathId = if ($lean) { 'FixedMathSharp.Lean' } else { 'FixedMathSharp' }
+                $mathVersion = $companion.SelectSingleNode("//PackageReference[@Include='$mathId']").GetAttribute('Version')
             }
-        }
-
-        if ($releasePlan.PackageFamily -eq "All") {
-            Build-Project `
-                -ProjectPath (Join-Path $solutionDir "SwiftCollections.slnx") `
-                -Configuration $config `
-                -Properties $buildProperties
-            continue
-        }
-
-        foreach ($projectName in $releasePlan.Projects) {
-            $projectPath = Join-Path $solutionDir "src\$projectName\$projectName.csproj"
-            Build-Project `
-                -ProjectPath $projectPath `
-                -Configuration $config `
-                -Properties $buildProperties
-        }
-    }
-
-    $archiveRoot = Join-Path $solutionDir "artifacts"
-    $archiveOutputDir = Join-Path $archiveRoot "releases"
-    $stagingDir = Join-Path $archiveRoot ".release-staging-$([guid]::NewGuid().ToString('N'))"
-    New-Item -ItemType Directory -Path $stagingDir -Force | Out-Null
-
-    foreach ($config in $configurations) {
-        $configLabel = $config.ToLowerInvariant()
-
-        foreach ($projectName in $releasePlan.Projects) {
-            $releaseDir = Join-Path $solutionDir "src\$projectName\bin\$config"
-            $frameworkDirs = @(Get-ChildItem -LiteralPath $releaseDir -Directory)
-            if ($frameworkDirs.Count -eq 0) {
-                throw "No target-framework output was produced: $releaseDir"
-            }
-
-            foreach ($frameworkDir in $frameworkDirs) {
-                $frameworkName = $frameworkDir.Name
-                $targetDir = $frameworkDir.FullName
-                $archiveItems = @(Get-ChildItem -LiteralPath $targetDir -Force)
-                if ($archiveItems.Count -eq 0) {
-                    throw "Release output is empty: $targetDir"
-                }
-
-                $zipFileName = "${projectName}-v$($Env:GitVersion_FullSemVer)-${frameworkName}-${configLabel}.zip"
-                $stagedZipPath = Join-Path $stagingDir $zipFileName
-                Compress-Archive -LiteralPath $archiveItems.FullName -DestinationPath $stagedZipPath -Force
-
-                if (-not (Test-Path -LiteralPath $stagedZipPath -PathType Leaf)) {
-                    throw "Failed to create archive: $stagedZipPath"
+            foreach ($project in $plan.Projects) {
+                foreach ($framework in 'netstandard2.1', 'net10.0') {
+                    $directory = Join-Path $build "bin/$project/${label}_$framework"
+                    Assert-ReleaseOutput $directory $project $metadata $lean $coreVersion $mathVersion
+                    $name = "$project-v$($metadata.MajorMinorPatch)-$framework-$label.zip"
+                    [IO.Compression.ZipFile]::CreateFromDirectory($directory, (Join-Path $stage.FullName $name))
                 }
             }
         }
-    }
 
-    New-Item -ItemType Directory -Path $archiveOutputDir -Force | Out-Null
-    foreach ($stagedArchive in (Get-ChildItem -LiteralPath $stagingDir -File)) {
-        $destination = Join-Path $archiveOutputDir $stagedArchive.Name
-        Move-Item -LiteralPath $stagedArchive.FullName -Destination $destination -Force
-        Write-Host "Created archive: $destination"
+        # Finish both profiles before replacing any previous release archives.
+        $archives = @(Get-ChildItem -LiteralPath $stage.FullName -File -Filter '*.zip')
+        if ($archives.Count -ne 4 * $plan.Projects.Count) { throw "Incomplete archive set for $PackageFamily." }
+        $output = New-Item -ItemType Directory -Path $OutputDirectory -Force
+        Copy-Item -LiteralPath $archives.FullName -Destination $output.FullName -Force
+        Write-Host "Created $($archives.Count) archives for $PackageFamily v$($metadata.MajorMinorPatch) in $($output.FullName)"
+    } finally {
+        if ($stage.Parent.FullName -eq $artifacts.FullName -and $stage.Name.StartsWith('.release-')) {
+            Remove-Item -LiteralPath $stage.FullName -Recurse -Force
+        }
     }
-
-    Write-Host "Release family '$($releasePlan.PackageFamily)' $($Env:GitVersion_FullSemVer) built successfully." -ForegroundColor Green
 } finally {
-    if ($null -ne $stagingDir -and (Test-Path -LiteralPath $stagingDir)) {
-        Remove-Item -LiteralPath $stagingDir -Recurse -Force
-    }
-    Set-Location $startingLocation
+    Pop-Location
 }

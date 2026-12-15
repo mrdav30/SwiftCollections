@@ -10,7 +10,7 @@ work.
 
 <a id="tracker-rules"></a>
 
-- Assign the next unused `SC-Issue-NNN` ID. Next is `SC-Issue-029`. Keep retired
+- Assign the next unused `SC-Issue-NNN` ID. Next is `SC-Issue-030`. Keep retired
   IDs reserved.
 - Record priority, status, affected owner and version, expected and actual
   behavior, impact, reproduction, and the next action. Label reports that still
@@ -61,6 +61,7 @@ any remaining limits.
 
 | Issue                                                                                                 | Closed     | Outcome                                                                                                                                                             | Evidence                                                                                                                                                                                                       |
 | ----------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [SC-Issue-029](#sc-issue-029---scoped-standard-archives-can-contain-lean-dependencies)                 | 2026-12-15 | A scoped Standard ZIP could contain Lean dependencies. Each isolated build now selects and verifies its own profile and package graph.                                  | [Reproduction and verification](#sc-issue-029---scoped-standard-archives-can-contain-lean-dependencies), [Release helper](../../.assets/scripts/set-version-and-build.ps1)                                     |
 | <a id="sc-issue-028---pool-clear-stalls-when-destroy-callback-refills"></a>SC-Issue-028               | 2026-12-04 | Destroy callback refill stalled Clear. The regression timed out after 2 s on `73a0f5e`. Clear now stops at the starting inactive count.                             | [Reproducer and regressions](../../tests/SwiftCollections.Tests/Pool/SwiftObjectPool.Tests.cs), [Clear contract](../site/guides/pools-and-observables.md#scope-a-rental)                                       |
 | <a id="sc-issue-027---benchmark-launcher-returns-success-for-rejected-arguments"></a>SC-Issue-027     | 2026-11-25 | The benchmark launcher returns a nonzero exit for rejected arguments or failed runs. Regression checks covered failed children and successful information commands. | [Closeout](done/issue-closeouts-through-v9.0.1.md#sc-issue-027---benchmark-launcher-returns-success-for-rejected-arguments)                                                                                    |
 | <a id="sc-issue-026---release-helper-accepts-inherited-source-mode-identities"></a>SC-Issue-026       | 2026-11-24 | The release helper rejects inherited source mode before building. The uppercase environment-value check caught the original failure route.                          | [Closeout](done/issue-closeouts-through-v9.0.1.md#sc-issue-026---release-helper-accepts-inherited-source-mode-identities)                                                                                      |
@@ -87,6 +88,33 @@ any remaining limits.
 | <a id="sc-issue-003---hash-set-lookup-boxes-value-keys-in-unoptimized-builds"></a>SC-Issue-003        | 2026-10-26 | Hash-set lookups avoid value-key boxing in Debug. Warmed allocation and null/error regressions passed.                                                              | [Closeout](https://github.com/mrdav30/SwiftCollections/blob/2b4894f87980147934b1eb74603029e04fb84ec8/docs/feature-work/issue-tracker.md#sc-issue-003---hash-set-lookup-boxes-value-keys-in-unoptimized-builds) |
 | <a id="sc-issue-002---collision-probes-stop-before-reaching-stored-entries"></a>SC-Issue-002          | 2026-10-07 | Dictionary and set probes traverse the full collision period. Wrapped-chain and trimmed-table regressions passed.                                                   | [Closeout](https://github.com/mrdav30/SwiftCollections/blob/5e0c4e0830342508c3fb87c2fe43cf7c30167522/docs/feature-work/issue-tracker.md#sc-issue-002---collision-probes-stop-before-reaching-stored-entries)   |
 | <a id="sc-issue-001---pool-finalizer-coverage-depends-on-incidental-gc"></a>SC-Issue-001              | 2026-10-07 | Pool finalizer coverage uses isolated real-GC tests. Mutation checks verified detection of missing cleanup.                                                         | [Closeout](https://github.com/mrdav30/SwiftCollections/blob/5e0c4e0830342508c3fb87c2fe43cf7c30167522/docs/feature-work/issue-tracker.md#sc-issue-001---pool-finalizer-coverage-depends-on-incidental-gc)       |
+
+### SC-Issue-029 - Scoped Standard archives can contain Lean dependencies
+
+**Resolved 2026-12-15, high priority.** On Windows with SDK 10.0.405 at
+`4f07acb`, run the following in a disposable checkout and a fresh PowerShell
+process. The version below identifies the probe.
+
+```powershell
+$env:UseLocalLsfStack = 'false'
+$env:DisableMemoryPack = 'true'
+./.assets/scripts/set-version-and-build.ps1 -PackageFamily SwiftCollections.FixedMathSharp -Version 9.2.0
+```
+
+The old helper reported success. Both Standard ZIPs contained a
+`SwiftCollections.FixedMathSharp.deps.json` referencing `FixedMathSharp.Lean`
+9.1.2 and `SwiftCollections.Lean` 9.1.0. The source-mode guard from SC-Issue-026
+did not cover an inherited MemoryPack setting. The helper accepted any populated
+framework directory and left GitVersion variables in the caller's process.
+
+The helper now passes explicit build properties and isolates restore and
+compilation per profile. Verification covered both frameworks across the full
+and two scoped builds (8 + 4 + 4 ZIPs) with conflicting source, core, version
+and MemoryPack settings. The companion used the matching FixedMathSharp 9.2.0
+package and either the checkout core or published core 9.1.0. Suppressing the
+Lean dependency manifest in a disposable copy failed validation and preserved
+all four prior scoped ZIP hashes. Reopen if a profile, dependency or version
+mismatch survives validation or a failed build replaces release files.
 
 ## Historical Links
 
