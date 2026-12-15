@@ -281,7 +281,7 @@ public class SwiftSlotMapTests
 
         map.Clear(clearRetainedReferences);
 
-        Assert.Equal(0, map.Count);
+        Assert.Empty(map);
         Assert.Equal(2, map.PeakCount);
         Assert.Equal(new[] { 0, 1 }, map.State.FreeIndices);
         Assert.All(map.State.Items, Assert.Null);

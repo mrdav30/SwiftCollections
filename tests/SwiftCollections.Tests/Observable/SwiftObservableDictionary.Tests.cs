@@ -271,21 +271,29 @@ public class SwiftObservableDictionaryTests
             Assert.Equal(i * 10, dictionary[i]);
     }
 
-    [Theory]
-    [InlineData(false)]
-#if !SWIFTCOLLECTIONS_DISABLE_MEMORYPACK
-    [InlineData(true)]
-#endif
-    public void AddNotification_RoundTripPreservesDuplicateRejectionAndSuccessfulContinuation(bool binary)
+    [Fact]
+    public void AddNotification_JsonRoundTripPreservesDuplicateRejectionAndSuccessfulContinuation()
     {
         var source = new SwiftObservableDictionary<string, int> { { "Existing", 100 } };
-        SwiftObservableDictionary<string, int> restored;
+        var restored = JsonSerializer.Deserialize<SwiftObservableDictionary<string, int>>(JsonSerializer.Serialize(source));
+
+        AssertAddNotificationsAfterRoundTrip(source, restored);
+    }
+
 #if !SWIFTCOLLECTIONS_DISABLE_MEMORYPACK
-        if (binary)
-            restored = MemoryPackSerializer.Deserialize<SwiftObservableDictionary<string, int>>(MemoryPackSerializer.Serialize(source));
-        else
+    [Fact]
+    public void AddNotification_MemoryPackRoundTripPreservesDuplicateRejectionAndSuccessfulContinuation()
+    {
+        var source = new SwiftObservableDictionary<string, int> { { "Existing", 100 } };
+        var restored = MemoryPackSerializer.Deserialize<SwiftObservableDictionary<string, int>>(MemoryPackSerializer.Serialize(source));
+
+        AssertAddNotificationsAfterRoundTrip(source, restored);
+    }
 #endif
-            restored = JsonSerializer.Deserialize<SwiftObservableDictionary<string, int>>(JsonSerializer.Serialize(source));
+
+    private static void AssertAddNotificationsAfterRoundTrip(
+        SwiftObservableDictionary<string, int> source, SwiftObservableDictionary<string, int> restored)
+    {
         var notifications = new List<string>();
         restored.CollectionChanged += (_, args) => notifications.Add($"Collection:{args.Action}");
         restored.PropertyChanged += (_, args) => notifications.Add($"Property:{args.PropertyName}");
