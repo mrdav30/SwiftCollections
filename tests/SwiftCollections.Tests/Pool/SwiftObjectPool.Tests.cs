@@ -294,6 +294,56 @@ namespace SwiftCollections.Pool.Tests
         }
 
         [Fact]
+        public void ConcurrentReturns_KeepDistinctRentalsAndRespectTheInactiveLimit()
+        {
+            const int limit = 17;
+            int destroyed = 0;
+            using var pool = new SwiftObjectPool<object>(static () => new object(),
+                actionOnDestroy: _ => Interlocked.Increment(ref destroyed), maxSize: limit);
+            var rentals = new object[128];
+            for (int round = 0; round < 8; round++)
+            {
+                Parallel.For(0, rentals.Length, i => rentals[i] = pool.Rent());
+                Assert.Equal(rentals.Length, new HashSet<object>(rentals).Count);
+                Assert.Equal(rentals.Length, pool.CountActive);
+                Assert.Equal(0, pool.CountInactive);
+
+                Parallel.For(0, rentals.Length, i => pool.Release(rentals[i]));
+                Assert.Equal(limit, pool.CountInactive);
+                Assert.Equal(limit, pool.CountAll);
+                Assert.Equal((round + 1) * (rentals.Length - limit), destroyed);
+            }
+        }
+
+        [Fact]
+        public void WarmRentAndRelease_ReusesTheStackWithoutAllocating()
+        {
+            using var pool = new SwiftObjectPool<object>(static () => new object(), maxSize: int.MaxValue);
+            var first = pool.Rent();
+            var second = pool.Rent();
+            pool.Release(first);
+            pool.Release(second);
+            Cycle();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            Cycle();
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.Same(second, pool.Rent());
+            Assert.Same(first, pool.Rent());
+            Assert.Equal(0, bytes);
+
+            void Cycle()
+            {
+                for (int i = 0; i < 256; i++)
+                {
+                    var top = pool.Rent();
+                    var next = pool.Rent();
+                    pool.Release(next);
+                    pool.Release(top);
+                }
+            }
+        }
+
+        [Fact]
         public void Rent_ShouldReturnNewObjectWhenPoolIsEmpty()
         {
             // Arrange

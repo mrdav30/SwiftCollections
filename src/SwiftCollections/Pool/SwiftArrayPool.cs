@@ -22,7 +22,7 @@ namespace SwiftCollections.Pool;
 /// <remarks>
 /// Rented objects have exclusive caller ownership until returned exactly once. Foreign objects and double returns
 /// are not detected and can break ownership/counts. Callback exceptions propagate; operations are not
-/// transactional. Concurrent storage does not make counters, max-size checks, callbacks or disposal atomic.
+/// transactional. Concurrent returns respect the per-bucket capacity. Callbacks may run concurrently.
 /// Synchronize lifecycle operations externally. Each exact array length has its own bucket. A custom factory must
 /// return a non-null array of the requested length; length is not checked.
 /// </remarks>
@@ -75,7 +75,7 @@ public sealed class SwiftArrayPool<T> : IDisposable where T : new()
     /// <param name="actionOnDestroy">Optional retained callback invoked for overflow and Clear, not Dispose. Null
     /// performs no destruction.</param>
     /// <param name="poolMaxCapacity">The positive maximum number of inactive objects retained per exact-length
-    /// bucket; active rentals are not limited. The concurrent check is not an atomic hard bound.</param>
+    /// bucket. Active rentals are unlimited.</param>
     /// <exception cref="T:System.ArgumentOutOfRangeException">The configured inactive capacity is zero or
     /// negative.</exception>
     public SwiftArrayPool(

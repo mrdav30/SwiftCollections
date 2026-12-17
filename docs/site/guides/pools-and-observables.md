@@ -37,6 +37,17 @@ The lease's disposal runs even if the body throws. Do not dispose a shared pool
 while other owners still use it. Pooling does not make the rented collection
 safe for concurrent mutation.
 
+Each `SwiftObjectPool<T>` caches returns in last-in, first-out order. The
+inactive limit applies even when several callers return objects together. Active
+rentals are unlimited. Storage grows with peak cached depth and stays available
+after `Clear()`. Once warmed, a direct `Rent()` and `Release(value)` pair reuses
+that storage without allocating. A cache miss, capacity growth, a lease or a
+custom callback can still allocate.
+
+Factories and callbacks run outside the stack lock and may run concurrently.
+Synchronize shared callback state and lifecycle operations externally. Read
+counts while the pool is idle for a consistent snapshot.
+
 `SwiftObjectPool<T>.Clear()` and collection-pool `Clear()` remove only cached
 inactive objects. Outstanding rentals remain valid and counted by the same
 backing pool. Object-pool clearing stops when the cache is empty or it has
@@ -47,14 +58,12 @@ the callback throws, completed removals stay in effect and the remaining objects
 stay counted.
 
 Complete rentals before `Flush` or disposal, and before clearing a
-`SwiftArrayPool<T>`: array-pool clearing discards its length buckets, so later
-returns do not necessarily reach their original backing pool. Concurrent backing
-storage does not make counters, callbacks, capacity checks or lifecycle changes
-atomic; synchronize those operations externally. Lease disposal attempts a
-return at most once; if the release callback throws, a later disposal does not
-retry it. Object-pool counters are diagnostics, not ownership validation. After
-disposal, `CountAll` is retained while cached storage is emptied, so
-`CountActive` no longer represents live rentals.
+`SwiftArrayPool<T>`. Clearing the array pool discards its length buckets, so
+later returns can reach a different backing pool. Each length has its own
+inactive limit. Lease disposal attempts a return at most once. If the release
+callback throws, a later disposal does not retry it. After disposal, `CountAll`
+is retained while cached storage is emptied, so `CountActive` no longer
+represents live rentals.
 
 Collection-pool disposal permanently closes that owner, including access through
 `Get` and `CollectionPool`. The six typed collection wrappers and the sparse-map

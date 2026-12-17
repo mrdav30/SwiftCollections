@@ -10,7 +10,7 @@ work.
 
 <a id="tracker-rules"></a>
 
-- Assign the next unused `SC-Issue-NNN` ID. Next is `SC-Issue-030`. Keep retired
+- Assign the next unused `SC-Issue-NNN` ID. Next is `SC-Issue-031`. Keep retired
   IDs reserved.
 - Record priority, status, affected owner and version, expected and actual
   behavior, impact, reproduction, and the next action. Label reports that still
@@ -52,7 +52,37 @@ decisions and reopening criteria stay with their owning issue.
 
 List highest impact first. Break ties by reproducibility and then age.
 
-None.
+### SC-Issue-030 - Rejected array pool capacity can terminate the process
+
+**High · Confirmed on `9800d8d` · Ubuntu 24.04, .NET 10.0.7 Release, local
+sources.** Catching the constructor's argument exception should be sufficient.
+Instead, the finalizer calls `Dispose()` on a partially constructed
+[SwiftArrayPool](../../src/SwiftCollections/Pool/SwiftArrayPool.cs). The guard
+runs before `_sizePools` is initialized. Enumerating its values throws an
+unhandled `NullReferenceException` on the finalizer thread (exit 134).
+
+Run in a separate process with the console setup above and
+`UseLocalLsfStack=true`. Keep the failed construction in a separate frame. A
+top-level local can keep the object alive through collection and mask the
+failure.
+
+```csharp
+RejectCapacity();
+GC.Collect();
+GC.WaitForPendingFinalizers();
+Console.WriteLine("Survived");
+
+[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+static void RejectCapacity()
+{
+    try { _ = new SwiftCollections.Pool.SwiftArrayPool<int>(poolMaxCapacity: 0); }
+    catch (ArgumentOutOfRangeException) { Console.WriteLine("Rejected"); }
+}
+```
+
+The process printed only `Rejected`. Review whether the managed array pool needs
+a finalizer. Verify zero and negative capacities through finalization and
+preserve explicit disposal of initialized buckets.
 
 ## Resolved Issues
 
