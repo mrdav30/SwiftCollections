@@ -13,6 +13,17 @@ namespace SwiftCollections.Tests;
 public partial class HashComparerPersistenceTests
 {
     [Fact]
+    public void DirectHashWriteDoesNotFallBackWhenTheResolverLacksStateMetadata()
+    {
+        var options = new JsonSerializerOptions { TypeInfoResolver = HashPersistenceJsonContext.Default };
+        var converter = SwiftCollectionJsonConverters.ForHashSet<int>(SwiftComparerRegistry.Empty);
+        using var writer = new Utf8JsonWriter(new ArrayBufferWriter<byte>());
+
+        Assert.Throws<NotSupportedException>(() => converter.Write(writer, new SwiftHashSet<int> { 7 }, options));
+        Assert.Same(HashPersistenceJsonContext.Default, options.TypeInfoResolver);
+    }
+
+    [Fact]
     public void EqualityBuiltInsCannotAcquireApplicationAliasesAtRegistration()
     {
         foreach (IEqualityComparer<string> comparer in new IEqualityComparer<string>[]

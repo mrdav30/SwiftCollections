@@ -7,6 +7,7 @@
 
 using System;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace SwiftCollections.Serialization;
 
@@ -16,6 +17,31 @@ namespace SwiftCollections.Serialization;
 internal static class SwiftComparerJsonMetadata
 {
     private const int MaximumBase64Length = ((SwiftComparerRegistry.MaxConfigurationLength + 2) / 3) * 4;
+
+    internal static JsonTypeInfo<TState> GetStateMetadata<TState>(JsonSerializerOptions options)
+    {
+        if (StateCache<TState>.Last.TryGetTarget(out var cached) && ReferenceEquals(cached.Options, options))
+            return cached;
+
+        // Direct converter calls can bypass the serializer's options initialization.
+        if (!options.IsReadOnly)
+        {
+            if (JsonSerializer.IsReflectionEnabledByDefault)
+                options.MakeReadOnly(populateMissingResolver: true);
+            else
+                options.MakeReadOnly();
+        }
+
+        var metadata = (JsonTypeInfo<TState>)options.GetTypeInfo(typeof(TState));
+        StateCache<TState>.Last.SetTarget(metadata);
+        return metadata;
+    }
+
+    private static class StateCache<TState>
+    {
+        // Keep at most one warm lookup without rooting a host or sharing metadata across options.
+        internal static readonly WeakReference<JsonTypeInfo<TState>> Last = new(null!);
+    }
 
     internal static void ReadStart(ref Utf8JsonReader reader)
     {

@@ -324,14 +324,15 @@ serializer null representation, while non-null empty owners still need a rule.
 
 #### Closed JSON construction and generated metadata
 
-The normal factory creates generic converters through reflection. For a closed
-serialization contract, use the matching `SwiftCollectionJsonConverters`
-creator: `ForSortedList<T>`, `ForDictionary<TKey, TValue>`, `ForHashSet<T>`,
-`ForBiDictionary<TKey, TValue>` or `ForObservableDictionary<TKey, TValue>`.
-Options converters take precedence over the owner's converter attribute,
-including when ordinary generated container metadata visits nested lists. Supply
-metadata for both the owner and its unchanged raw state, plus element and
-containing types:
+The default factory constructs generic converters through reflection. In the
+.NET 10 build it throws `NotSupportedException` when dynamic code is disabled.
+For NativeAOT, register the matching `SwiftCollectionJsonConverters` method's
+result before requesting JSON metadata. Choose `ForSortedList<T>`,
+`ForDictionary<TKey, TValue>`, `ForHashSet<T>`, `ForBiDictionary<TKey, TValue>`
+or `ForObservableDictionary<TKey, TValue>`. Options converters take precedence
+over the owner's converter attribute, including when ordinary generated
+container metadata visits nested lists. Supply metadata for both the owner and
+its unchanged raw state, plus element and containing types:
 
 ```csharp
 using System.Text.Json.Serialization;
@@ -348,16 +349,22 @@ var restored = JsonSerializer.Deserialize(json, context.SortedIntegers)!;
 internal partial class SortedSnapshotJsonContext : JsonSerializerContext { }
 ```
 
-This closes converter construction; the host must also preserve its concrete
-factories and metadata when trimming or compiling ahead of time. The factory
-supports exact closed types from the five comparer-aware families. Hash owners
-also require `SwiftDictionaryState<TKey, TValue>` or `SwiftArrayState<T>`
-metadata and their key/value types. Explicitly serializing a derived sorted list
-as its base type records base items and ordering only; it restores a base owner
-and omits derived fields. A bidictionary through the Dictionary base contract is
-rejected because its reverse roles would be lost. Full derived and
-interface-typed contracts need explicit host integration; do not assume they
-select the same converter.
+The converters use the supplied options to resolve each state contract. A
+source-generated context must include that state even when the owner already has
+metadata. Hash owners also require `SwiftDictionaryState<TKey, TValue>` or
+`SwiftArrayState<T>` metadata and their key/value types. Explicitly serializing
+a derived sorted list as its base type records base items and ordering only; it
+restores a base owner and omits derived fields. A bidictionary through the
+Dictionary base contract is rejected because its reverse roles would be lost.
+Full derived and interface-typed contracts need explicit host integration; do
+not assume they select the same converter.
+
+For nullable elements, default ordering checks whether the underlying struct
+implements its own comparison interface. A generic .NET 10 helper that forwards
+`T` to a sorted list, its converter or an ordering registration may need
+`[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)]` on
+that type parameter. Concrete element types need no host annotations. Keep
+custom comparer factories available when trimming.
 
 #### MemoryPack options and bootstrap
 

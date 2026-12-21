@@ -7,6 +7,9 @@
 
 using System;
 using System.Reflection;
+#if NET10_0_OR_GREATER
+using System.Runtime.CompilerServices;
+#endif
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using SwiftCollections.Observable;
@@ -62,10 +65,16 @@ public sealed class SwiftCollectionJsonConverterFactory : JsonConverterFactory
     /// <param name="typeToConvert">The exact supported closed collection type.</param>
     /// <param name="options">The requesting serializer options; they are not retained or modified.</param>
     /// <returns>A converter bound to the element type and retained registry.</returns>
-    /// <exception cref="NotSupportedException"><paramref name="typeToConvert"/> is not a supported closed owner.</exception>
+    /// <exception cref="NotSupportedException">The type is unsupported or dynamic code is disabled on .NET 10.</exception>
     public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
     {
         if (!CanConvert(typeToConvert)) throw new NotSupportedException("The type is not a supported exact closed collection.");
+#if NET10_0_OR_GREATER
+        if (!RuntimeFeature.IsDynamicCodeSupported)
+            throw new NotSupportedException(
+                "Register a closed converter from SwiftCollectionJsonConverters before requesting JSON metadata.");
+#endif
+
         Type definition = typeToConvert.GetGenericTypeDefinition();
         string creator = definition == typeof(SwiftSortedList<>) ? nameof(SwiftCollectionJsonConverters.ForSortedList)
             : definition == typeof(SwiftDictionary<,>) ? nameof(SwiftCollectionJsonConverters.ForDictionary)

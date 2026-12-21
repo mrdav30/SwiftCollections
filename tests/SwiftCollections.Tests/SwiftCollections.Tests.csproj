@@ -18,6 +18,7 @@
 		<DefineConstants>$(DefineConstants);SWIFTCOLLECTIONS_DISABLE_MEMORYPACK</DefineConstants>
 	</PropertyGroup>
 	<ItemGroup>
+		<ProjectReference Include="../Consumers/NativeAot/NativeAot.csproj" />
 		<ProjectReference Include="..\..\src\SwiftCollections\SwiftCollections.csproj">
 			<AdditionalProperties Condition="'$(UseLocalLsfStack)' == 'true'">Configuration=$(Configuration);$(LocalLsfSwiftCollectionsProperties)</AdditionalProperties>
 		</ProjectReference>

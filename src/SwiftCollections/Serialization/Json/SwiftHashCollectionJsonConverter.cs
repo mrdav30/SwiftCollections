@@ -57,7 +57,8 @@ internal sealed class SwiftHashCollectionJsonConverter<TCollection, TState, TCom
         {
             TComparers comparers = _resolve((first, second, third), _registry);
             SwiftComparerJsonMetadata.ReadProperty(ref reader, "State");
-            TState state = JsonSerializer.Deserialize<TState>(ref reader, options)!;
+            var metadata = SwiftComparerJsonMetadata.GetStateMetadata<TState>(options);
+            TState state = JsonSerializer.Deserialize(ref reader, metadata)!;
             SwiftComparerJsonMetadata.ReadToken(ref reader, JsonTokenType.EndObject);
             return _restore(state, comparers);
         }
@@ -81,7 +82,7 @@ internal sealed class SwiftHashCollectionJsonConverter<TCollection, TState, TCom
         }
         writer.WriteEndArray();
         writer.WritePropertyName("State");
-        JsonSerializer.Serialize(writer, state, options);
+        JsonSerializer.Serialize(writer, state, SwiftComparerJsonMetadata.GetStateMetadata<TState>(options));
         writer.WriteEndObject();
     }
 }

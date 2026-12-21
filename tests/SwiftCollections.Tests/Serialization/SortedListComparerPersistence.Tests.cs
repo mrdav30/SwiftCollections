@@ -2,10 +2,13 @@ using System;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using SwiftCollections.Serialization;
 #if !SWIFTCOLLECTIONS_DISABLE_MEMORYPACK
 using MemoryPack;
@@ -794,6 +797,57 @@ public class SortedListComparerPersistenceTests
 
         Assert.Equal(new[] { -1, 2 }, result.AsReadOnlySpan().ToArray());
         Assert.Same(Comparer<int>.Default, result.Comparer);
+    }
+
+    [Fact]
+    public async Task Json_ClosedConvertersRestoreWithoutDynamicCodeOrReflection()
+    {
+        // The runtime reads both feature switches when the process starts.
+        var start = new ProcessStartInfo("dotnet")
+        {
+            ArgumentList = { Path.Combine(AppContext.BaseDirectory, "NativeAot.dll"), "load" },
+            RedirectStandardError = true,
+            UseShellExecute = false
+        };
+        using var process = Process.Start(start);
+        string error = await process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+        Assert.True(process.ExitCode == 0, error);
+    }
+
+    [Fact]
+    public void Json_SharedConverterResolvesStatePerOptionsInstance()
+    {
+        var converter = new SwiftSortedListJsonConverter<int>();
+        var first = new JsonSerializerOptions();
+        var second = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        first.Converters.Add(converter);
+        second.Converters.Add(converter);
+        var source = new SwiftSortedList<int> { 7 };
+
+        string original = JsonSerializer.Serialize(source, first);
+        string camel = JsonSerializer.Serialize(source, second);
+
+        Assert.Contains("\"State\":{\"Items\":[7]}", original);
+        Assert.Contains("\"State\":{\"items\":[7]}", camel);
+        Assert.Equal(7, Assert.Single(JsonSerializer.Deserialize<SwiftSortedList<int>>(original, first)));
+        Assert.Equal(7, Assert.Single(JsonSerializer.Deserialize<SwiftSortedList<int>>(camel, second)));
+    }
+
+    [Fact]
+    public void Json_DirectConverterCallsResolveStateOnFreshOptions()
+    {
+        var converter = new SwiftSortedListJsonConverter<int>();
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+            converter.Write(writer, new SwiftSortedList<int> { 3, 1 }, new JsonSerializerOptions());
+
+        var reader = new Utf8JsonReader(buffer.WrittenSpan);
+        Assert.True(reader.Read());
+        var restored = converter.Read(ref reader, typeof(SwiftSortedList<int>), new JsonSerializerOptions());
+
+        Assert.Equal(new[] { 1, 3 }, restored);
+        Assert.Equal(JsonTokenType.EndObject, reader.TokenType);
     }
 
     [Fact]

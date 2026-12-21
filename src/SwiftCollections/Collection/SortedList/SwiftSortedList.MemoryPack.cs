@@ -8,12 +8,17 @@
 using System;
 using System.Buffers;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using MemoryPack;
 using SwiftCollections.Serialization;
 
 namespace SwiftCollections;
 
-public partial class SwiftSortedList<T> : IMemoryPackable<SwiftSortedList<T>>
+public partial class SwiftSortedList<
+#if NET10_0_OR_GREATER
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)]
+#endif
+    T> : IMemoryPackable<SwiftSortedList<T>>
 {
     static SwiftSortedList() => RegisterFormatter();
 

@@ -8,6 +8,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Chronicler.Diagnostics;
 using SwiftCollections.Utility;
@@ -63,7 +64,11 @@ public sealed class SwiftComparerRegistry : IServiceProvider
         return serviceType == typeof(SwiftComparerRegistry) ? this : null;
     }
 
-    internal SwiftComparerDescriptor CaptureOrdering<T>(IComparer<T> comparer)
+    internal SwiftComparerDescriptor CaptureOrdering<
+#if NET10_0_OR_GREATER
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)]
+#endif
+        T>(IComparer<T> comparer)
     {
         ChronicleGuard.ThrowIfNull(comparer, nameof(comparer));
         if (TryCaptureBuiltInOrdering(comparer, out SwiftComparerDescriptor builtIn))
@@ -100,7 +105,11 @@ public sealed class SwiftComparerRegistry : IServiceProvider
             "This comparer has no supported persistence rule. Register its exact typed instance and codec.");
     }
 
-    internal IComparer<T> RestoreOrdering<T>(SwiftComparerDescriptor descriptor)
+    internal IComparer<T> RestoreOrdering<
+#if NET10_0_OR_GREATER
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)]
+#endif
+        T>(SwiftComparerDescriptor descriptor)
     {
         try
         {
@@ -183,7 +192,11 @@ public sealed class SwiftComparerRegistry : IServiceProvider
                 throw new ArgumentException("The comparer identifier contains an unsupported character.", nameof(id));
     }
 
-    internal static bool TryCaptureBuiltInOrdering<T>(IComparer<T> comparer, out SwiftComparerDescriptor descriptor)
+    internal static bool TryCaptureBuiltInOrdering<
+#if NET10_0_OR_GREATER
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)]
+#endif
+        T>(IComparer<T> comparer, out SwiftComparerDescriptor descriptor)
     {
         string? id = null;
         if (DefaultOrdering<T>.Eligible && ReferenceEquals(comparer, Comparer<T>.Default))
@@ -210,7 +223,11 @@ public sealed class SwiftComparerRegistry : IServiceProvider
         return false;
     }
 
-    private static IComparer<T> RestoreBuiltInOrdering<T>(SwiftComparerDescriptor descriptor)
+    private static IComparer<T> RestoreBuiltInOrdering<
+#if NET10_0_OR_GREATER
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)]
+#endif
+        T>(SwiftComparerDescriptor descriptor)
     {
         if (descriptor.Version != BuiltInVersion || descriptor.Config.Length != 0)
             throw new InvalidOperationException("The built-in ordering codec version/configuration is unsupported.");
@@ -323,7 +340,12 @@ public sealed class SwiftComparerRegistry : IServiceProvider
         internal ComparerBinding(SwiftComparerDescriptor descriptor) => Descriptor = descriptor;
     }
 
-    private static class DefaultOrdering<T>
+    // A nullable struct may implement only IComparable<TUnderlying>. Keep its interfaces for this check.
+    private static class DefaultOrdering<
+#if NET10_0_OR_GREATER
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)]
+#endif
+        T>
     {
         internal static readonly bool Eligible = IsEligible();
 

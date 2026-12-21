@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 using SwiftCollections.Observable;
 
@@ -35,7 +36,11 @@ public static class SwiftCollectionJsonConverters
     /// Register the result in JSON options. AOT hosts must additionally supply raw-state and element metadata
     /// and preserve the concrete comparer factories they use.
     /// </remarks>
-    public static JsonConverter<SwiftSortedList<T>> ForSortedList<T>(SwiftComparerRegistry registry)
+    public static JsonConverter<SwiftSortedList<T>> ForSortedList<
+#if NET10_0_OR_GREATER
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)]
+#endif
+        T>(SwiftComparerRegistry registry)
     {
         return new SwiftSortedListJsonConverter<T>(registry);
     }

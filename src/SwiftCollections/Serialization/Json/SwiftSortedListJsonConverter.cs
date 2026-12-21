@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -22,7 +23,11 @@ namespace SwiftCollections.Serialization;
 /// generated JSON metadata must also supply metadata for the raw state and element types. Null owners retain
 /// the serializer's normal null representation. State-only legacy payloads are rejected.
 /// </remarks>
-public sealed class SwiftSortedListJsonConverter<T> : JsonConverter<SwiftSortedList<T>>
+public sealed class SwiftSortedListJsonConverter<
+#if NET10_0_OR_GREATER
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)]
+#endif
+    T> : JsonConverter<SwiftSortedList<T>>
 {
     private readonly SwiftComparerRegistry _registry;
 
@@ -72,7 +77,8 @@ public sealed class SwiftSortedListJsonConverter<T> : JsonConverter<SwiftSortedL
         }
 
         SwiftComparerJsonMetadata.ReadProperty(ref reader, "State");
-        SwiftArrayState<T> state = JsonSerializer.Deserialize<SwiftArrayState<T>>(ref reader, options);
+        var metadata = SwiftComparerJsonMetadata.GetStateMetadata<SwiftArrayState<T>>(options);
+        SwiftArrayState<T> state = JsonSerializer.Deserialize(ref reader, metadata);
         if (state.Items == null) throw new JsonException("A sorted-list snapshot requires a non-null items array.");
         SwiftComparerJsonMetadata.ReadToken(ref reader, JsonTokenType.EndObject);
         return SwiftSortedList<T>.RestoreTrusted(state, comparer);
@@ -99,7 +105,7 @@ public sealed class SwiftSortedListJsonConverter<T> : JsonConverter<SwiftSortedL
         SwiftComparerJsonMetadata.WriteDescriptor(writer, 1, descriptor);
         writer.WriteEndArray();
         writer.WritePropertyName("State");
-        JsonSerializer.Serialize(writer, state, options);
+        JsonSerializer.Serialize(writer, state, SwiftComparerJsonMetadata.GetStateMetadata<SwiftArrayState<T>>(options));
         writer.WriteEndObject();
     }
 }

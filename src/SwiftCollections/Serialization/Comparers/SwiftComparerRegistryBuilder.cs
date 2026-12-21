@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Chronicler.Diagnostics;
 
@@ -38,7 +39,11 @@ public sealed class SwiftComparerRegistryBuilder
     /// <exception cref="ArgumentNullException">A required argument is null.</exception>
     /// <exception cref="ArgumentException">The identifier/version is invalid, the typed identity or instance is
     /// already registered, or the instance has a supported canonical built-in descriptor.</exception>
-    public SwiftComparerRegistryBuilder RegisterOrdering<T>(string id, ushort version, IComparer<T> comparer,
+    public SwiftComparerRegistryBuilder RegisterOrdering<
+#if NET10_0_OR_GREATER
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)]
+#endif
+        T>(string id, ushort version, IComparer<T> comparer,
         Func<IComparer<T>, ReadOnlyMemory<byte>> encode,
         Func<ReadOnlyMemory<byte>, (IComparer<T> Comparer, int BytesConsumed)> decode)
         => Register(id, version, comparer, encode, decode,
