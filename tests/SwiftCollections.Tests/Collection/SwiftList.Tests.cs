@@ -1271,6 +1271,69 @@ public class SwiftListTests
     }
 #endif
 
+    [Theory]
+    [InlineData(false)]
+#if !SWIFTCOLLECTIONS_DISABLE_MEMORYPACK
+    [InlineData(true)]
+#endif
+    public void RoundTrip_ReferenceItemsPreserveNullsAndAllowIndependentMutation(bool binary)
+    {
+        var item = new DenseTicketPersistencePayload { Id = 7, Label = "first" };
+        var source = new SwiftList<DenseTicketPersistencePayload>(16) { item, null };
+
+        var restored = RoundTrip(source, binary);
+
+        Assert.NotSame(source.InnerArray, restored.InnerArray);
+        Assert.Equal(2, restored.Count);
+        Assert.Equal(7, restored[0].Id);
+        Assert.Equal("first", restored[0].Label);
+        Assert.Null(restored[1]);
+        restored[0].Label = "updated";
+        restored.RemoveAt(1);
+        Assert.Equal("updated", Assert.Single(restored).Label);
+        Assert.Equal("first", source[0].Label);
+        Assert.Null(source[1]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+#if !SWIFTCOLLECTIONS_DISABLE_MEMORYPACK
+    [InlineData(true)]
+#endif
+    public void RoundTrip_ValuesContainingReferencesPreserveDefaultsAndSupportAppend(bool binary)
+    {
+        var detail = new DenseTicketPersistencePayload { Id = 7, Label = "detail" };
+        var source = new SwiftList<DenseTicketPersistenceValue>(16)
+        {
+            default,
+            new() { Id = 42, Label = "value", Detail = detail }
+        };
+
+        var restored = RoundTrip(source, binary);
+
+        Assert.Equal(2, restored.Count);
+        Assert.Equal(default(DenseTicketPersistenceValue), restored[0]);
+        Assert.Equal(42, restored[1].Id);
+        Assert.Equal("value", restored[1].Label);
+        Assert.Equal(7, restored[1].Detail.Id);
+        Assert.Equal("detail", restored[1].Detail.Label);
+        restored[1].Detail.Label = "updated";
+        restored.Add(new() { Id = 99 });
+        Assert.Equal("updated", restored[1].Detail.Label);
+        Assert.Equal(99, restored[2].Id);
+        Assert.Equal("detail", source[1].Detail.Label);
+        Assert.Equal(2, source.Count);
+    }
+
+    private static SwiftList<T> RoundTrip<T>(SwiftList<T> source, bool binary)
+    {
+#if !SWIFTCOLLECTIONS_DISABLE_MEMORYPACK
+        if (binary)
+            return MemoryPackSerializer.Deserialize<SwiftList<T>>(MemoryPackSerializer.Serialize(source));
+#endif
+        return JsonSerializer.Deserialize<SwiftList<T>>(JsonSerializer.SerializeToUtf8Bytes(source));
+    }
+
     private sealed class DescendingIntComparer : IComparer<int>
     {
         public static readonly DescendingIntComparer Instance = new();

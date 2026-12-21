@@ -78,6 +78,32 @@ SwiftList<int> restored = JsonSerializer.Deserialize<SwiftList<int>>(json)!;
 // restored.Count is 1 and restored[0] is 42.
 ```
 
+### Bootstrap a closed list on NativeAOT
+
+For JSON in both profiles, register a
+`StateJsonConverter<SwiftList<int>, SwiftArrayState<int>>` with
+`static state => new SwiftList<int>(state)`. Include the owner and its state in
+the source-generated JSON context, following the
+[closed dense-ticket example](#closed-dense-ticket-json-metadata).
+
+For Standard on .NET 10, register the closed MemoryPack state and owner before
+the first read or write. Use the actual element type in both registrations.
+
+```csharp
+using MemoryPack;
+using SwiftCollections;
+
+MemoryPackFormatterProvider.Register<SwiftArrayState<int>>();
+MemoryPackFormatterProvider.Register<SwiftList<int>>();
+```
+
+On netstandard2.1 call `SwiftArrayState<int>.RegisterFormatter()` and
+`SwiftList<int>.RegisterFormatter()`. Include any formatters the element type
+requires. If you also record `System.Collections.Generic.List<int>`, register
+`new MemoryPack.Formatters.ListFormatter<int>()` separately with
+`MemoryPackFormatterProvider.Register`. Test a first read from a saved fixture
+in a fresh process so a previous write cannot warm the formatter cache.
+
 ### Preserve dense ticket identity and reuse
 
 `SwiftDenseTicketMap<T>` persists its logical state in standard and Lean JSON,
@@ -336,11 +362,15 @@ select the same converter.
 #### MemoryPack options and bootstrap
 
 In standard builds, supply the same registry through MemoryPack's per-operation
-service provider and register the concrete formatter during host bootstrap:
+service provider and register the concrete formatter during host bootstrap. This
+example uses the .NET 10 assemblies. With netstandard2.1, register the state
+using `SwiftArrayState<int>.RegisterFormatter()` instead.
 
 ```csharp
 using MemoryPack;
+using SwiftCollections;
 
+MemoryPackFormatterProvider.Register<SwiftArrayState<int>>();
 SwiftSortedList<int>.RegisterFormatter();
 var memoryPackOptions = MemoryPackSerializerOptions.Default with
 {
