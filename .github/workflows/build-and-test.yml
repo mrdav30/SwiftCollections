@@ -100,7 +100,7 @@ jobs:
         shell: pwsh
         run: ./.assets/scripts/assert-full-coverage.ps1 -CoverageDirectory artifacts/coverage
 
-      - name: Check comparer-aware NativeAOT persistence
+      - name: Check NativeAOT persistence and lazy pools
         shell: pwsh
         run: |
           $rid = if ($IsWindows) { 'win-x64' } else { 'linux-x64' }
@@ -111,7 +111,7 @@ jobs:
             throw 'SwiftCollections emitted trimming or NativeAOT warnings.'
           }
 
-          foreach ($operation in 'save', 'load') {
+          foreach ($operation in 'save', 'load', 'pools') {
             & $app $operation
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }

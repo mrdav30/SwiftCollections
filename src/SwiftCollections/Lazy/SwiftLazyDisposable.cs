@@ -6,6 +6,7 @@
 //=======================================================================
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 
 namespace SwiftCollections.Lazy;
@@ -13,15 +14,20 @@ namespace SwiftCollections.Lazy;
 /// <summary>
 /// Lazily creates a value and supports disposal after initialization.
 /// </summary>
-/// <typeparam name="T">The type of the lazily initialized object, which must implement <see
-/// cref="T:System.IDisposable" />.</typeparam>
+/// <typeparam name="T">The type of the disposable object. Without a factory, initialization requires a public
+/// parameterless constructor. On .NET 10, generic callers must preserve that constructor for trimming
+/// even when supplying a factory, as required by <see cref="Lazy{T}"/>.</typeparam>
 /// <remarks>
 /// Lazy initialization uses the selected Lazy&lt;T&gt; thread-safety mode. Disposal itself is not synchronized
 /// with initialization or other disposal calls. Disposing before value creation does nothing and does not prevent
 /// later initialization. Value remains accessible after disposal and can return a disposed object; coordinate
 /// ownership externally.
 /// </remarks>
-public class SwiftLazyDisposable<T> : Lazy<T>, IDisposable where T : IDisposable
+public class SwiftLazyDisposable<
+#if NET10_0_OR_GREATER
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]
+#endif
+    T> : Lazy<T>, IDisposable where T : IDisposable
 {
     #region Fields
 

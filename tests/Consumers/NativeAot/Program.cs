@@ -2,6 +2,8 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SwiftCollections.Lazy;
+using SwiftCollections.Pool;
 using SwiftCollections.Serialization;
 
 namespace SwiftCollections.Tests.NativeAot;
@@ -12,6 +14,13 @@ internal static partial class Program
     {
         if (RuntimeFeature.IsDynamicCodeSupported || JsonSerializer.IsReflectionEnabledByDefault)
             throw new InvalidOperationException("Run with dynamic code and JSON reflection disabled.");
+
+        if (args is ["pools"])
+        {
+            CheckLazyPools();
+            Console.WriteLine("Lazy initialization and pool reuse passed.");
+            return;
+        }
 
         // Separate processes ensure that saving cannot prime the first read.
         ReadOnlySpan<byte> sorted = """{"FormatVersion":1,"Comparers":[{"Role":1,"Id":"lsf.runtime-ordering-default","Version":1,"Config":""}],"State":{"Items":[null,{"Value":1},{"Value":3}]}}"""u8;
@@ -58,7 +67,7 @@ internal static partial class Program
                 break;
 
             default:
-                throw new ArgumentException("Expected save or load.");
+                throw new ArgumentException("Expected save, load or pools.");
         }
 
         try
@@ -68,6 +77,27 @@ internal static partial class Program
         }
         catch (NotSupportedException error) when (error.Message.Contains("Register a closed converter")) { }
         Console.WriteLine($"Reflection-free {args[0]} passed.");
+    }
+
+    private static void CheckLazyPools()
+    {
+        using var lazy = new SwiftLazyDisposable<Resource>();
+        if (lazy.IsValueCreated || !ReferenceEquals(lazy.Value, lazy.Value))
+            throw new InvalidOperationException("Lazy default construction did not produce a single value.");
+
+        var pool = SwiftListPool<int>.Shared;
+        var first = pool.Rent();
+        first.Add(42);
+        pool.Release(first);
+        using var lease = pool.Get(out var next);
+        if (!ReferenceEquals(first, next) || next.Count != 0)
+            throw new InvalidOperationException("The shared pool did not reuse the cleared list.");
+    }
+
+    // Only Lazy<T> constructs this type. A direct new expression would hide a trimmed constructor.
+    private sealed class Resource : IDisposable
+    {
+        public void Dispose() { }
     }
 
     private readonly record struct Rank(int Value) : IComparable<Rank>
