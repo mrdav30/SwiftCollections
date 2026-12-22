@@ -58,10 +58,10 @@ public abstract class SwiftCollectionPool<TCollection, TItem> : IDisposable
     /// Rents a collection with an owning lease that returns it when disposed.
     /// </summary>
     /// <param name="value">Receives the rented collection, valid until the lease is disposed.</param>
-    /// <returns>A lease that attempts to return the collection at most once.</returns>
+    /// <returns>A lease that keeps this owner alive through one return attempt to the original backing pool.</returns>
     /// <exception cref="ObjectDisposedException">This owner has been disposed.</exception>
     /// <remarks>Factory and backing-pool callback exceptions propagate without rollback.</remarks>
-    public virtual SwiftPooledObject<TCollection> Get(out TCollection value) => CollectionPool.Rent(out value);
+    public virtual SwiftPooledObject<TCollection> Get(out TCollection value) => CollectionPool.Rent(out value, this);
 
     /// <summary>
     /// Clears and returns a collection to its backing pool.

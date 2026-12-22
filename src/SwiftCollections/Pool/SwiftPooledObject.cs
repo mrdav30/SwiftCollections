@@ -34,7 +34,8 @@ public sealed class SwiftPooledObject<T> : IDisposable where T : class
     /// </summary>
     private ISwiftObjectPool<T>? _pool;
 
-    private int _disposed;
+    // A collection wrapper can finalize and close the backing pool while a lease is outstanding.
+    private object? _owner;
 
     #endregion
 
@@ -45,14 +46,16 @@ public sealed class SwiftPooledObject<T> : IDisposable where T : class
     /// </summary>
     /// <param name="value">The rented object.</param>
     /// <param name="pool">The pool that owns the object.</param>
+    /// <param name="owner">The optional collection wrapper that controls the backing pool's lifetime.</param>
     /// <exception cref="ArgumentNullException">Thrown if <paramref name="value"/> or <paramref name="pool"/> is null.</exception>
-    internal SwiftPooledObject(T value, ISwiftObjectPool<T> pool)
+    internal SwiftPooledObject(T value, ISwiftObjectPool<T> pool, object? owner = null)
     {
         ChronicleGuard.ThrowIfNull(value, nameof(value));
         ChronicleGuard.ThrowIfNull(pool, nameof(pool));
 
         _value = value;
         _pool = pool;
+        _owner = owner;
     }
 
     #endregion
@@ -68,16 +71,23 @@ public sealed class SwiftPooledObject<T> : IDisposable where T : class
     /// </remarks>
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        var pool = Interlocked.Exchange(ref _pool, null);
+        if (pool is null)
             return;
 
-        ISwiftObjectPool<T>? pool = _pool;
         T? value = _value;
-
-        _pool = null;
+        object? owner = _owner;
         _value = null;
+        _owner = null;
 
-        pool!.Release(value!);
+        try
+        {
+            pool.Release(value!);
+        }
+        finally
+        {
+            GC.KeepAlive(owner);
+        }
     }
 
     #endregion

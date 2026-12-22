@@ -10,7 +10,7 @@ work.
 
 <a id="tracker-rules"></a>
 
-- Assign the next unused `SC-Issue-NNN` ID. Next is `SC-Issue-031`. Keep retired
+- Assign the next unused `SC-Issue-NNN` ID. Next is `SC-Issue-033`. Keep retired
   IDs reserved.
 - Record priority, status, affected owner and version, expected and actual
   behavior, impact, reproduction, and the next action. Label reports that still
@@ -61,6 +61,8 @@ any remaining limits.
 
 | Issue                                                                                                 | Closed     | Outcome                                                                                                                                                             | Evidence                                                                                                                                                                                                       |
 | ----------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [SC-Issue-031](#sc-issue-031---lazy-finalization-can-terminate-the-process)                           | 2026-12-22 | Removed automatic disposal of managed lazy values during finalization.                                                                                              | [Reproduction and verification](#sc-issue-031---lazy-finalization-can-terminate-the-process)                                                                                                                   |
+| [SC-Issue-032](#sc-issue-032---a-live-lease-can-lose-its-owner)                                       | 2026-12-22 | Collection and sparse-map leases keep the owner alive through the return attempt.                                                                                   | [Reproduction and verification](#sc-issue-032---a-live-lease-can-lose-its-owner)                                                                                                                               |
 | [SC-Issue-030](#sc-issue-030---rejected-array-pool-capacity-can-terminate-the-process)                | 2026-12-22 | Rejected array pool construction could crash during finalization. Removed the managed-only finalizer.                                                               | [Reproduction and verification](#sc-issue-030---rejected-array-pool-capacity-can-terminate-the-process)                                                                                                        |
 | [SC-Issue-029](#sc-issue-029---scoped-standard-archives-can-contain-lean-dependencies)                | 2026-12-15 | A scoped Standard ZIP could contain Lean dependencies. Each isolated build now selects and verifies its own profile and package graph.                              | [Reproduction and verification](#sc-issue-029---scoped-standard-archives-can-contain-lean-dependencies), [Release helper](../../.assets/scripts/set-version-and-build.ps1)                                     |
 | <a id="sc-issue-028---pool-clear-stalls-when-destroy-callback-refills"></a>SC-Issue-028               | 2026-12-04 | Destroy callback refill stalled Clear. The regression timed out after 2 s on `73a0f5e`. Clear now stops at the starting inactive count.                             | [Reproducer and regressions](../../tests/SwiftCollections.Tests/Pool/SwiftObjectPool.Tests.cs), [Clear contract](../site/guides/pools-and-observables.md#scope-a-rental)                                       |
@@ -89,6 +91,36 @@ any remaining limits.
 | <a id="sc-issue-003---hash-set-lookup-boxes-value-keys-in-unoptimized-builds"></a>SC-Issue-003        | 2026-10-26 | Hash-set lookups avoid value-key boxing in Debug. Warmed allocation and null/error regressions passed.                                                              | [Closeout](https://github.com/mrdav30/SwiftCollections/blob/2b4894f87980147934b1eb74603029e04fb84ec8/docs/feature-work/issue-tracker.md#sc-issue-003---hash-set-lookup-boxes-value-keys-in-unoptimized-builds) |
 | <a id="sc-issue-002---collision-probes-stop-before-reaching-stored-entries"></a>SC-Issue-002          | 2026-10-07 | Dictionary and set probes traverse the full collision period. Wrapped-chain and trimmed-table regressions passed.                                                   | [Closeout](https://github.com/mrdav30/SwiftCollections/blob/5e0c4e0830342508c3fb87c2fe43cf7c30167522/docs/feature-work/issue-tracker.md#sc-issue-002---collision-probes-stop-before-reaching-stored-entries)   |
 | <a id="sc-issue-001---pool-finalizer-coverage-depends-on-incidental-gc"></a>SC-Issue-001              | 2026-10-07 | Pool finalizer coverage uses isolated real-GC tests. Mutation checks verified detection of missing cleanup.                                                         | [Closeout](https://github.com/mrdav30/SwiftCollections/blob/5e0c4e0830342508c3fb87c2fe43cf7c30167522/docs/feature-work/issue-tracker.md#sc-issue-001---pool-finalizer-coverage-depends-on-incidental-gc)       |
+
+### SC-Issue-031 - Lazy finalization can terminate the process
+
+**High · Resolved 2026-12-22.** On Windows x64 with SDK 10.0.405, both profiles
+at `f92929a` crashed after catching the expected argument exception for a null
+factory or invalid mode. The finalizer read an incompletely constructed
+`Lazy<T>`. Abandoning an initialized wrapper could also run arbitrary disposal
+code and terminate the process if it threw.
+
+Run the [consumer](../../tests/Consumers/NativeAot/Program.cs) with `pools` in a
+separate process. The test drops the wrappers in a separate frame, forces
+collection and waits for finalizers. All three cases now survive. The retained
+value stays untouched.
+[Explicit disposal](../../tests/SwiftCollections.Tests/Utility/SwiftLazyDisposable.Tests.cs)
+still propagates failures without retry and leaves unused values uninitialized.
+Reopen if garbage collection invokes the managed value's disposal again.
+
+### SC-Issue-032 - A live lease can lose its owner
+
+**High · Resolved 2026-12-22.** In both profiles at `f92929a`, return a lease
+from a temporary `SwiftListPool<int>` or `SwiftSparseMapPool<int>` in a
+non-inlined method. Collect and wait for finalizers. Disposing the lease threw
+`ObjectDisposedException` because the wrapper had closed its backing pool.
+
+The
+[lifecycle tests](../../tests/SwiftCollections.Tests/Pool/SwiftPoolLifecycle.Tests.cs)
+verify that `Get(out value)` keeps the owner alive through the return attempt,
+including a throwing reset. A retained, disposed lease still permits finalizer
+cleanup. Reopen if a return fails after collection, a lease switches pools
+across a flush, or disposal keeps the wrapper alive.
 
 ### SC-Issue-030 - Rejected array pool capacity can terminate the process
 

@@ -20,8 +20,8 @@ namespace SwiftCollections.Lazy;
 /// <remarks>
 /// Lazy initialization uses the selected Lazy&lt;T&gt; thread-safety mode. Disposal itself is not synchronized
 /// with initialization or other disposal calls. Disposing before value creation does nothing and does not prevent
-/// later initialization. Value remains accessible after disposal and can return a disposed object; coordinate
-/// ownership externally.
+/// later initialization. Value remains accessible after disposal and can return a disposed object.
+/// Use a using statement or call Dispose explicitly. Abandoning the wrapper does not dispose its value.
 /// </remarks>
 public class SwiftLazyDisposable<
 #if NET10_0_OR_GREATER
@@ -117,7 +117,7 @@ public class SwiftLazyDisposable<
     #region IDisposable Implementation
 
     /// <summary>
-    /// Disposes an already created value on the first successful disposal path.
+    /// Attempts to dispose an already created value once.
     /// </summary>
     /// <remarks>
     /// Does not force initialization. If no value exists, changes nothing; a later call can dispose a
@@ -132,14 +132,9 @@ public class SwiftLazyDisposable<
         _disposed = true;
         this.Value.Dispose();
 
-        // Suppress finalization since we've manually disposed
+        // Derived types can still declare a finalizer.
         GC.SuppressFinalize(this);
     }
-
-    /// <summary>
-    /// Attempts to dispose an already created value during finalization.
-    /// </summary>
-    ~SwiftLazyDisposable() => Dispose();
 
     #endregion
 }

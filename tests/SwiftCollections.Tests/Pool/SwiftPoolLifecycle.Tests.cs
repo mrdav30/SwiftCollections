@@ -1,12 +1,103 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace SwiftCollections.Pool.Tests;
 
+[Collection("PoolFinalization")]
 public class SwiftPoolLifecycleTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Get_KeepsOwnerAliveOnlyThroughReturn(bool sparseMap)
+    {
+        var (lease, rent) = GetFromTemporaryOwner(sparseMap);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        lease.Dispose();
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        Assert.Throws<ObjectDisposedException>(rent);
+        GC.KeepAlive(lease);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (IDisposable Lease, Action Rent) GetFromTemporaryOwner(bool sparseMap)
+    {
+        if (sparseMap)
+        {
+            var owner = new SwiftSparseMapPool<int>();
+            var backing = owner.CollectionPool;
+            return (owner.Get(out _), () => backing.Rent());
+        }
+
+        var listOwner = new SwiftListPool<int>();
+        var listBacking = listOwner.CollectionPool;
+        return (listOwner.Get(out _), () => listBacking.Rent());
+    }
+
+    [Fact]
+    public void Get_ConcurrentDisposeReturnsOnlyOnce()
+    {
+        using var owner = new SwiftListPool<int>();
+        var lease = owner.Get(out var value);
+
+        Parallel.For(0, 32, _ => lease.Dispose());
+
+        Assert.Equal(1, owner.CollectionPool.CountInactive);
+        Assert.Same(value, owner.Rent());
+        owner.Release(value);
+    }
+
+    [Fact]
+    public void Get_LeaseStillTargetsOriginalPoolAfterFlush()
+    {
+        using var owner = new SwiftListPool<int>();
+        var lease = owner.Get(out _);
+
+        owner.Flush();
+
+        Assert.Throws<ObjectDisposedException>(lease.Dispose);
+        lease.Dispose();
+        Assert.Equal(0, owner.CollectionPool.CountInactive);
+    }
+
+    [Fact]
+    public void Get_ThrowingResetKeepsOwnerAliveDuringCallbackAndReleasesItAfterward()
+    {
+        var lease = GetWithThrowingReset(out var backing);
+
+        Assert.Throws<InvalidOperationException>(lease.Dispose);
+        lease.Dispose();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        Assert.Throws<ObjectDisposedException>(() => backing.Rent());
+        GC.KeepAlive(lease);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static IDisposable GetWithThrowingReset(out SwiftObjectPool<TrackingCollection> backing)
+    {
+        var owner = new TrackingCollectionPool();
+        var reference = new WeakReference(owner);
+        backing = owner.CollectionPool;
+        var lease = owner.Get(out var collection);
+        collection.OnClear = () =>
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            Assert.True(reference.IsAlive);
+            throw new InvalidOperationException();
+        };
+        return lease;
+    }
+
     [Theory]
     [InlineData(0, false)]
     [InlineData(0, true)]
@@ -321,7 +412,13 @@ public class SwiftPoolLifecycleTests
         public bool IsReadOnly => false;
         public TrackingCollection() => Created++;
         public void Add(int item) => _items.Add(item);
-        public void Clear() { ClearCalls++; _items.Clear(); }
+        public Action OnClear { get; set; }
+        public void Clear()
+        {
+            ClearCalls++;
+            OnClear?.Invoke();
+            _items.Clear();
+        }
         public bool Contains(int item) => _items.Contains(item);
         public void CopyTo(int[] array, int arrayIndex) => _items.CopyTo(array, arrayIndex);
         public bool Remove(int item) => _items.Remove(item);

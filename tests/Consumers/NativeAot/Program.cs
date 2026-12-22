@@ -2,6 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using Chronicler.Serialization;
 #if NATIVEAOT
 using FixedMathSharp;
@@ -24,10 +25,16 @@ internal static partial class Program
         {
             RejectArrayPoolCapacity(0);
             RejectArrayPoolCapacity(-1);
+            var abandoned = AbandonLazyValues();
+            var (listLease, mapLease) = RentFromTemporaryOwners();
             GC.Collect();
             GC.WaitForPendingFinalizers();
+            if (abandoned.DisposeCalled)
+                throw new InvalidOperationException("An abandoned lazy wrapper disposed its managed value.");
+            listLease.Dispose();
+            mapLease.Dispose();
             CheckLazyPools();
-            Console.WriteLine("Array pool validation, lazy initialization and pool reuse passed.");
+            Console.WriteLine("Array pool validation, lazy lifetime and pool reuse passed.");
             return;
         }
 
@@ -188,6 +195,42 @@ internal static partial class Program
 
         throw new InvalidOperationException($"Array pool accepted capacity {capacity}.");
     }
+
+    // Drop the failed and initialized wrappers but retain the value to detect even a swallowed exception.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static ThrowingResource AbandonLazyValues()
+    {
+        try
+        {
+            _ = new SwiftLazyDisposable<ThrowingResource>(null!);
+            throw new InvalidOperationException("Lazy construction accepted a null factory.");
+        }
+        catch (ArgumentNullException ex) when (ex.ParamName == "valueFactory") { }
+
+        try
+        {
+            _ = new SwiftLazyDisposable<ThrowingResource>((LazyThreadSafetyMode)(-1));
+            throw new InvalidOperationException("Lazy construction accepted an invalid mode.");
+        }
+        catch (ArgumentOutOfRangeException ex) when (ex.ParamName == "mode") { }
+
+        return new SwiftLazyDisposable<ThrowingResource>(() => new ThrowingResource()).Value;
+    }
+
+    private sealed class ThrowingResource : IDisposable
+    {
+        public bool DisposeCalled { get; private set; }
+
+        public void Dispose()
+        {
+            DisposeCalled = true;
+            throw new InvalidOperationException("A finalizer called user disposal code.");
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (IDisposable List, IDisposable Map) RentFromTemporaryOwners() =>
+        (new SwiftListPool<int>().Get(out _), new SwiftSparseMapPool<int>().Get(out _));
 
     private static void CheckLazyPools()
     {

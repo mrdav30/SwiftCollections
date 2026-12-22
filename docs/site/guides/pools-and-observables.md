@@ -37,6 +37,15 @@ The lease's disposal runs even if the body throws. Do not dispose a shared pool
 while other owners still use it. Pooling does not make the rented collection
 safe for concurrent mutation.
 
+Use the wrapper's `Get(out value)` when a lease can outlive the method that
+created the pool. The lease keeps the wrapper alive through the return attempt,
+even if clearing the collection throws. Explicit disposal or `Flush()` can still
+close the original backing pool. Finish the lease first.
+
+If you use `Rent()` or access `CollectionPool` directly, keep the wrapper alive
+yourself. An abandoned wrapper can close its backing pool during finalization
+even when another caller still holds that backing pool.
+
 Each `SwiftObjectPool<T>` caches returns in last-in, first-out order. The
 inactive limit applies even when several callers return objects together. Active
 rentals are unlimited. Storage grows with peak cached depth and stays available
@@ -87,6 +96,15 @@ Pools use their normal clearing policies. If a reference-containing collection
 has retained values after `FastClear()`, explicitly call `Clear(true)` before
 returning it when your ownership contract requires full reference release. See
 [retained-reference cleanup](collections.md#clearing-and-retained-references).
+
+## Dispose lazy values explicitly
+
+When using `SwiftCollections.Lazy.SwiftLazyDisposable<T>`, put the wrapper in a
+`using` scope or call `Dispose()` yourself. Earlier versions could run the
+value's disposal code on the finalizer thread. Abandoning the wrapper now leaves
+the value alone. Disposing before first use leaves initialization available. If
+you later create the value, dispose the wrapper again. A failure from the
+value's `Dispose()` propagates to the caller and is never retried.
 
 ## Observable Collections
 

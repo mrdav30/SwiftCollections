@@ -27,7 +27,6 @@ public sealed class SwiftPackedSetPool<T> : SwiftCollectionPool<SwiftPackedSet<T
 
     /// <summary>
     /// Shared instance of the packed set pool, providing a globally accessible pool.
-    /// Uses <see cref="SwiftLazyDisposable{T}"/> to ensure lazy initialization and proper disposal.
     /// </summary>
     private readonly static SwiftLazyDisposable<SwiftPackedSetPool<T>> _lazyInstance =
         new(() => new SwiftPackedSetPool<T>(), LazyThreadSafetyMode.ExecutionAndPublication);

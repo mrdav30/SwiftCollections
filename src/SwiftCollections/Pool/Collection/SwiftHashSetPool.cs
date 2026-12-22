@@ -27,7 +27,6 @@ public sealed class SwiftHashSetPool<T> : SwiftCollectionPool<SwiftHashSet<T>, T
 
     /// <summary>
     /// Shared instance of the hash set pool, providing a globally accessible pool.
-    /// Uses <see cref="SwiftLazyDisposable{T}"/> to ensure lazy initialization and proper disposal.
     /// </summary>
     private readonly static SwiftLazyDisposable<SwiftHashSetPool<T>> _lazyInstance =
         new(() => new SwiftHashSetPool<T>(), LazyThreadSafetyMode.ExecutionAndPublication);

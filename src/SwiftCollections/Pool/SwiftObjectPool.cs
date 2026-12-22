@@ -183,7 +183,9 @@ public sealed class SwiftObjectPool<T> : IDisposable, ISwiftObjectPool<T> where 
     /// without returning it to the caller.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public SwiftPooledObject<T> Rent(out T value) => new(value = Rent(), this);
+    public SwiftPooledObject<T> Rent(out T value) => Rent(out value, null);
+
+    internal SwiftPooledObject<T> Rent(out T value, object? owner) => new(value = Rent(), this, owner);
 
     /// <summary>
     /// Releases an object back to the pool for reuse. If the pool has reached its maximum size, the object is

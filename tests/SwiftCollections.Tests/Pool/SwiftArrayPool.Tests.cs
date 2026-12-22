@@ -11,7 +11,7 @@ namespace SwiftCollections.Pool.Tests
     {
         // An unhandled finalizer exception must fail only the child process.
         [Fact]
-        public Task RejectedCapacities_ShouldSurviveFinalization() =>
+        public Task RejectedCapacitiesAndAbandonedLazyValues_ShouldSurviveFinalization() =>
             NativeAotConsumer.AssertSuccessAsync("pools");
 
         [Fact]

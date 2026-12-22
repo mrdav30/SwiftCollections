@@ -68,7 +68,7 @@ public class SwiftPoolSupplementalTests
     }
 
     [Fact]
-    public void SwiftObjectPool_RejectsNullReleaseAndDisposingTwiceIsSafe()
+    public void SwiftObjectPool_RejectsNullReleaseAndStaysClosedAfterRepeatedDisposeAndClear()
     {
         var pool = new SwiftObjectPool<SwiftCollections.Tests.DisposableSpy>(() => new SwiftCollections.Tests.DisposableSpy());
         SwiftCollections.Tests.DisposableSpy item = pool.Rent();
@@ -78,7 +78,10 @@ public class SwiftPoolSupplementalTests
         pool.Release(item);
         pool.Dispose();
         pool.Dispose();
+        pool.Clear();
 
+        Assert.Equal(0, pool.CountInactive);
+        Assert.Equal(1, pool.CountAll);
         Assert.Throws<ObjectDisposedException>(() => pool.Rent());
     }
 

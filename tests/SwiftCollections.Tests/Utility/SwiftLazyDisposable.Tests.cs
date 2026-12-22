@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using SwiftCollections.Lazy;
 using Xunit;
@@ -73,6 +74,27 @@ public class SwiftLazyDisposableTests
 
         Assert.False(notCreated.IsValueCreated);
         Assert.Equal(1, value.DisposeCount);
+
+        DisposableSpy lateValue = notCreated.Value;
+        notCreated.Dispose();
+        Assert.Equal(1, lateValue.DisposeCount);
+    }
+
+    [Fact]
+    public void Dispose_PropagatesFailureWithoutRetrying()
+    {
+        var lazy = new SwiftLazyDisposable<ThrowingDisposable>(() => new ThrowingDisposable());
+        var value = lazy.Value;
+
+        Assert.Same(value.Failure, Assert.Throws<InvalidOperationException>(lazy.Dispose));
+        lazy.Dispose();
+    }
+
+    private sealed class ThrowingDisposable : IDisposable
+    {
+        public InvalidOperationException Failure { get; } = new();
+
+        public void Dispose() => throw Failure;
     }
 
     private static DisposableSpy CreateSpy(ref int created, string name)

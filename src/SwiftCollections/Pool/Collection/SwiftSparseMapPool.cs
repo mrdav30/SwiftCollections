@@ -27,7 +27,6 @@ public sealed class SwiftSparseMapPool<T> : IDisposable
 
     /// <summary>
     /// Shared instance of the sparse map pool, providing a globally accessible pool.
-    /// Uses <see cref="SwiftLazyDisposable{T}"/> to ensure lazy initialization and proper disposal.
     /// </summary>
     private readonly static SwiftLazyDisposable<SwiftSparseMapPool<T>> _lazyInstance =
         new(() => new SwiftSparseMapPool<T>(), LazyThreadSafetyMode.ExecutionAndPublication);
@@ -79,9 +78,9 @@ public sealed class SwiftSparseMapPool<T> : IDisposable
     /// Rents a sparse map with an owning lease that returns it when disposed.
     /// </summary>
     /// <param name="value">Receives the map, valid until the lease is disposed.</param>
-    /// <returns>A lease that attempts to return the map at most once.</returns>
+    /// <returns>A lease that keeps this owner alive through one return attempt to the original backing pool.</returns>
     /// <exception cref="ObjectDisposedException">This owner has been disposed.</exception>
-    public SwiftPooledObject<SwiftSparseMap<T>> Get(out SwiftSparseMap<T> value) => CollectionPool.Rent(out value);
+    public SwiftPooledObject<SwiftSparseMap<T>> Get(out SwiftSparseMap<T> value) => CollectionPool.Rent(out value, this);
 
     /// <summary>
     /// Clears and returns a sparse map to its backing pool.

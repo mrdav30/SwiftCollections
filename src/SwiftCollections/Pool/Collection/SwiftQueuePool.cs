@@ -26,7 +26,6 @@ public sealed class SwiftQueuePool<T> : SwiftCollectionPool<SwiftQueue<T>, T>
 
     /// <summary>
     /// Shared instance of the queue pool, providing a globally accessible pool.
-    /// Uses <see cref="SwiftLazyDisposable{T}"/> to ensure lazy initialization and proper disposal.
     /// </summary>
     private readonly static SwiftLazyDisposable<SwiftQueuePool<T>> _lazyInstance =
         new(() => new SwiftQueuePool<T>(), LazyThreadSafetyMode.ExecutionAndPublication);

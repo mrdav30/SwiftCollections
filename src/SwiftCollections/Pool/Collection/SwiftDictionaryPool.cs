@@ -29,7 +29,6 @@ public sealed class SwiftDictionaryPool<TKey, TValue> : SwiftCollectionPool<Swif
 
     /// <summary>
     /// Shared instance of the dictionary pool, providing a globally accessible pool.
-    /// Uses <see cref="SwiftLazyDisposable{T}"/> to ensure lazy initialization and proper disposal.
     /// </summary>
     private readonly static SwiftLazyDisposable<SwiftDictionaryPool<TKey, TValue>> _lazyInstance =
         new(

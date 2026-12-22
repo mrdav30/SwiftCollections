@@ -26,7 +26,6 @@ public sealed class SwiftStackPool<T> : SwiftCollectionPool<SwiftStack<T>, T>
 
     /// <summary>
     /// Shared instance of the stack pool, providing a globally accessible pool.
-    /// Uses <see cref="SwiftLazyDisposable{T}"/> to ensure lazy initialization and proper disposal.
     /// </summary>
     private readonly static SwiftLazyDisposable<SwiftStackPool<T>> _lazyInstance =
         new(() => new SwiftStackPool<T>(), LazyThreadSafetyMode.ExecutionAndPublication);

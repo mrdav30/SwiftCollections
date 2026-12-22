@@ -25,8 +25,7 @@ public sealed class SwiftListPool<T> : SwiftCollectionPool<SwiftList<T>, T>
     #region Singleton Instance
 
     /// <summary>
-    /// Shared instance of the hash set pool, providing a globally accessible pool.
-    /// Uses <see cref="SwiftLazyDisposable{T}"/> to ensure lazy initialization and proper disposal.
+    /// Shared instance of the list pool, providing a globally accessible pool.
     /// </summary>
     private readonly static SwiftLazyDisposable<SwiftListPool<T>> _lazyInstance =
         new(() => new SwiftListPool<T>(), LazyThreadSafetyMode.ExecutionAndPublication);
