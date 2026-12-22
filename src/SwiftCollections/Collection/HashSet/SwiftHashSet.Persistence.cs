@@ -27,7 +27,7 @@ public sealed partial class SwiftHashSet<T> where T : notnull
         foreach (T item in state.Items)
         {
             if (item is null) continue;
-            int hash = comparer.GetHashCode(item) & 0x7FFFFFFF;
+            int hash = comparer.GetHashCode(item) | int.MinValue;
             int index = hash & mask, step = 1;
             // A fresh table has a spare slot, and cumulative-square probing visits every slot.
             while (entries[index].IsUsed)
@@ -37,7 +37,8 @@ public sealed partial class SwiftHashSet<T> where T : notnull
                 index = unchecked(index + step * step) & mask;
                 step++;
             }
-            entries[index] = new Entry { Value = item, HashCode = hash, IsUsed = true };
+            entries[index] = new Entry { Value = item, HashCode = hash };
+            LinkSlot(ref entries[index], index, ref _firstTouched);
             count++;
             if (index > last) last = index;
             if (step > maximumStep) maximumStep = step;

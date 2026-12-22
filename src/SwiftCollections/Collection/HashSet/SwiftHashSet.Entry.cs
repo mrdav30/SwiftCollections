@@ -16,7 +16,11 @@ public sealed partial class SwiftHashSet<T>
     internal struct Entry
     {
         public T Value;
-        public int HashCode;    // Lower 31 bits of hash code, -1 if deleted probe tombstone
-        public bool IsUsed;
+        // The low 31 bits still select the bucket. A set sign bit marks a live entry,
+        // so a matching stored hash always denotes a value, even for a zero input hash.
+        public const int Deleted = 1;
+        public int HashCode;
+        public int NextTouched;
+        public readonly bool IsUsed => HashCode < 0;
     }
 }

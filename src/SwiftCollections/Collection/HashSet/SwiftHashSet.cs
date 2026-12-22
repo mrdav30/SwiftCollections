@@ -66,6 +66,9 @@ public sealed partial class SwiftHashSet<T> : IStateBacked<SwiftArrayState<T>>, 
 
     private int _lastIndex;
 
+    private const int EndOfChain = -1;
+    private int _firstTouched = EndOfChain;
+
     // A cold lookup must not box a default value while initializing this flag.
     private static readonly bool _ItemCanBeNull = !typeof(T).IsValueType
         || (typeof(T).IsGenericType && typeof(T).GetGenericTypeDefinition() == typeof(Nullable<>));
@@ -383,7 +386,7 @@ public sealed partial class SwiftHashSet<T> : IStateBacked<SwiftArrayState<T>>, 
     {
         ChronicleGuard.ThrowIfNullGeneric(item, nameof(item));
 
-        int hashCode = _comparer.GetHashCode(item) & 0x7FFFFFFF;
+        int hashCode = _comparer.GetHashCode(item) | int.MinValue;
         int entryIndex = hashCode & _entryMask;
 
         int firstDeletedIndex = -1;
@@ -394,18 +397,16 @@ public sealed partial class SwiftHashSet<T> : IStateBacked<SwiftArrayState<T>>, 
         while ((uint)step <= probeLimit)
         {
             ref Entry entry = ref _entries[entryIndex];
-            if (entry.IsUsed)
+            if (!entry.IsUsed)
             {
-                if (entry.HashCode == hashCode && _comparer.Equals(entry.Value, item))
-                    return false; // Item already exists
+                if (entry.HashCode == 0)
+                    break;
+                if (firstDeletedIndex < 0)
+                    firstDeletedIndex = entryIndex;
             }
-            else if (entry.HashCode == -1)
+            else if (entry.HashCode == hashCode && _comparer.Equals(entry.Value, item))
             {
-                if (firstDeletedIndex < 0) firstDeletedIndex = entryIndex;
-            }
-            else
-            {
-                break;
+                return false;
             }
 
             entryIndex = (entryIndex + step * step) & _entryMask; // Quadratic probing
@@ -414,17 +415,21 @@ public sealed partial class SwiftHashSet<T> : IStateBacked<SwiftArrayState<T>>, 
 
         if (firstDeletedIndex >= 0)
             entryIndex = firstDeletedIndex;
-        else if ((uint)step > probeLimit)
+        else
         {
-            Resize(_entries.Length * _adaptiveResizeFactor);
-            return InsertIfNotExists(item);
+            if ((uint)step > probeLimit)
+            {
+                Resize(_entries.Length * _adaptiveResizeFactor);
+                return InsertIfNotExists(item);
+            }
+            LinkSlot(ref _entries[entryIndex], entryIndex, ref _firstTouched);
         }
 
         if ((uint)entryIndex > (uint)_lastIndex) _lastIndex = entryIndex;
 
-        _entries[entryIndex].HashCode = hashCode;
-        _entries[entryIndex].Value = item;
-        _entries[entryIndex].IsUsed = true;
+        ref Entry target = ref _entries[entryIndex];
+        target.HashCode = hashCode;
+        target.Value = item;
         _count++;
         _version++;
 
@@ -451,35 +456,16 @@ public sealed partial class SwiftHashSet<T> : IStateBacked<SwiftArrayState<T>>, 
     {
         ChronicleGuard.ThrowIfNullGeneric(item, nameof(item));
 
-        int hashCode = _comparer.GetHashCode(item) & 0x7FFFFFFF;
-        int entryIndex = hashCode & _entryMask;
+        int index = FindEntry(item);
+        if (index < 0) return false;
 
-        int step = 0;
-        // A bucket index is not a probe distance: wrapped chains can take more steps.
-        // Use the same complete cumulative-square period as insertion.
-        while ((uint)step < (uint)_entries.Length * 2)
-        {
-            ref Entry entry = ref _entries[entryIndex];
-            // Stop probing if an unused entry is found (not deleted)
-            if (!entry.IsUsed && entry.HashCode != -1)
-                return false;
-            if (entry.IsUsed && entry.HashCode == hashCode && _comparer.Equals(entry.Value, item))
-            {
-                // Mark entry as deleted
-                entry.IsUsed = false;
-                entry.Value = default!;
-                entry.HashCode = -1;
-                _count--;
-                if ((uint)_count == 0) _lastIndex = 0;
-                _version++;
-                return true;
-            }
-
-            // Entry not found in expected entry, it either doesn't exist or was moved via quadratic probing
-            step++;
-            entryIndex = (entryIndex + step * step) & _entryMask;
-        }
-        return false; // Item not found after full loop
+        // Deletion and reuse keep the slot on the same clear chain.
+        ref Entry entry = ref _entries[index];
+        entry.HashCode = Entry.Deleted;
+        entry.Value = default!;
+        if (--_count == 0) _lastIndex = 0;
+        _version++;
+        return true;
     }
 
     /// <summary>
@@ -489,27 +475,7 @@ public sealed partial class SwiftHashSet<T> : IStateBacked<SwiftArrayState<T>>, 
     /// Removes live entries while preserving capacity. Ordinary clearing resets active table metadata and stored
     /// references.
     /// </remarks>
-    public void Clear()
-    {
-        if ((uint)_count == 0) return;
-
-        for (uint i = 0; i <= (uint)_lastIndex; i++)
-        {
-            // Clear is a full reset, not a delete; future probes must be able to stop
-            // at these now-empty slots instead of treating them as tombstones.
-            _entries[i].HashCode = 0;
-            _entries[i].Value = default!;
-            _entries[i].IsUsed = false;
-        }
-
-        _count = 0;
-        _lastIndex = 0;
-        _maxStepCount = 0;
-        _movingFillRate = 0;
-        _adaptiveResizeFactor = 4;
-
-        _version++;
-    }
+    public void Clear() => Clear(false);
 
     /// <summary>
     /// Removes all elements, optionally releasing references throughout retained backing storage.
@@ -517,17 +483,42 @@ public sealed partial class SwiftHashSet<T> : IStateBacked<SwiftArrayState<T>>, 
     /// <param name="clearRetainedReferences">If true, also releases references outside the live range; otherwise
     /// uses ordinary clearing.</param>
     /// <remarks>
-    /// Removes live entries while preserving capacity. The Boolean overload can additionally release references
-    /// in unused storage.
+    /// Ordinary clearing visits at most a constant multiple of the slots touched since the previous reset.
+    /// Deleted slots count until cleared or rebuilt. Capacity is retained.
     /// </remarks>
     public void Clear(bool clearRetainedReferences)
     {
-        if (clearRetainedReferences && RuntimeHelpers.IsReferenceOrContainsReferences<Entry>())
+        // Prefer sequential writes for dense tables. Limit that work to eight slots per live key.
+        if ((clearRetainedReferences && RuntimeHelpers.IsReferenceOrContainsReferences<Entry>())
+            || _count >= _entries.Length / 8)
         {
-            int start = _count == 0 ? 0 : _lastIndex + 1;
-            Array.Clear(_entries, start, _entries.Length - start);
+            Array.Clear(_entries, 0, _entries.Length);
         }
-        Clear();
+        else
+        {
+            int slot = _firstTouched;
+            while (slot != EndOfChain)
+            {
+                ref Entry entry = ref _entries[slot];
+                slot = entry.NextTouched;
+                entry = default;
+            }
+        }
+        _firstTouched = EndOfChain;
+        if (_count == 0) return;
+
+        _count = 0;
+        _lastIndex = 0;
+        _maxStepCount = 0;
+        _movingFillRate = 0;
+        _adaptiveResizeFactor = 4;
+        _version++;
+    }
+
+    private static void LinkSlot(ref Entry entry, int index, ref int firstTouched)
+    {
+        entry.NextTouched = firstTouched;
+        firstTouched = index;
     }
 
     #endregion
@@ -585,36 +576,8 @@ public sealed partial class SwiftHashSet<T> : IStateBacked<SwiftArrayState<T>>, 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void Resize(int newSize)
     {
-        Entry[] newEntries = new Entry[newSize];
-        int newMask = newSize - 1;
-
-        int lastIndex = 0;
-        for (uint i = 0; i <= (uint)_lastIndex; i++)
-        {
-            if (_entries[i].IsUsed)
-            {
-                ref Entry oldEntry = ref _entries[i];
-                int newIndex = oldEntry.HashCode & newMask;
-                // If current entry not available, perform Quadratic probing to find the next available entry
-                int step = 1;
-                while (newEntries[newIndex].IsUsed)
-                {
-                    newIndex = (newIndex + step * step) & newMask;
-                    step++;
-                }
-                newEntries[newIndex] = oldEntry;
-                if (newIndex > lastIndex) lastIndex = newIndex;
-            }
-        }
-
-        _lastIndex = lastIndex;
-
+        Rebuild(newSize, rehash: false);
         CalculateAdaptiveResizeFactors(newSize);
-
-        _entries = newEntries;
-        _entryMask = newMask;
-
-        _version++;
     }
 
     /// <summary>
@@ -626,36 +589,7 @@ public sealed partial class SwiftHashSet<T> : IStateBacked<SwiftArrayState<T>>, 
         int newSize = _count <= DefaultCapacity ? DefaultCapacity : SwiftHashTools.NextPowerOfTwo(_count);
         if (newSize >= _entries.Length) return;
 
-        Entry[] newEntries = new Entry[newSize];
-        int newMask = newSize - 1;
-
-        int lastIndex = 0;
-        for (int i = 0; i <= (uint)_lastIndex; i++)
-        {
-            if (_entries[i].IsUsed)
-            {
-                ref Entry oldEntry = ref _entries[i];
-                int newIndex = oldEntry.HashCode & newMask;
-                // If current entry not available, perform quadratic probing to find the next available entry
-                int step = 1;
-                while (newEntries[newIndex].IsUsed)
-                {
-                    newIndex = (newIndex + step * step) & newMask;
-                    step++;
-                }
-                newEntries[newIndex] = oldEntry;
-                if (newIndex > lastIndex) lastIndex = newIndex;
-            }
-        }
-
-        _lastIndex = lastIndex;
-
-        CalculateAdaptiveResizeFactors(newSize);
-
-        _entryMask = newMask;
-        _entries = newEntries;
-
-        _version++;
+        Resize(newSize);
     }
 
     /// <summary>
@@ -694,6 +628,9 @@ public sealed partial class SwiftHashSet<T> : IStateBacked<SwiftArrayState<T>>, 
 
         int size = capacity < DefaultCapacity ? DefaultCapacity : SwiftHashTools.NextPowerOfTwo(capacity);
         _entries = new Entry[size];
+        _firstTouched = EndOfChain;
+        _lastIndex = 0;
+        _count = 0;
         _entryMask = size - 1;
 
         _nextResizeCount = (uint)(size * _LoadFactorThreshold);
@@ -819,7 +756,7 @@ public sealed partial class SwiftHashSet<T> : IStateBacked<SwiftArrayState<T>>, 
             return;
 
         _comparer = comparer;
-        RehashEntries();
+        Rebuild(_entries.Length, rehash: true);
     }
 
     /// <summary>
@@ -829,45 +766,42 @@ public sealed partial class SwiftHashSet<T> : IStateBacked<SwiftArrayState<T>>, 
     {
         _comparer = (IEqualityComparer<T>)SwiftHashTools.GetSwiftEqualityComparer(_comparer);
 
-        RehashEntries();
+        Rebuild(_entries.Length, rehash: true);
         _maxStepCount = 0;
 
         _version++;
     }
 
-    /// <summary>
-    /// Reconstructs the internal entry structure to align with updated hash codes, ensuring efficient access and storage.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void RehashEntries()
+    // Rebuild links in the new table while retaining the original slot-order insertion pass.
+    private void Rebuild(int newSize, bool rehash)
     {
-        Entry[] newEntries = new Entry[_entries.Length];
-        int newMask = newEntries.Length - 1;
-
-        int lastIndex = 0;
-        for (uint i = 0; i <= (uint)_lastIndex; i++)
+        var entries = new Entry[newSize];
+        int mask = newSize - 1;
+        int last = 0;
+        int first = EndOfChain;
+        for (int i = 0; i <= _lastIndex; i++)
         {
-            if (_entries[i].IsUsed)
+            ref Entry old = ref _entries[i];
+            if (!old.IsUsed) continue;
+
+            int hash = rehash ? _comparer.GetHashCode(old.Value) | int.MinValue : old.HashCode;
+            int index = hash & mask;
+            int step = 1;
+            while (entries[index].IsUsed)
             {
-                ref Entry oldEntry = ref _entries[i];
-                oldEntry.HashCode = _comparer.GetHashCode(oldEntry.Value) & 0x7FFFFFFF;
-                int newIndex = oldEntry.HashCode & newMask;
-                int step = 1;
-                while (newEntries[newIndex].IsUsed)
-                {
-                    newIndex = (newIndex + step * step) & newMask; // Quadratic probing
-                    step++;
-                }
-                newEntries[newIndex] = _entries[i];
-                if (newIndex > lastIndex) lastIndex = newIndex;
+                index = (index + step * step) & mask;
+                step++;
             }
+            entries[index].HashCode = hash;
+            entries[index].Value = old.Value;
+            LinkSlot(ref entries[index], index, ref first);
+            if (index > last) last = index;
         }
 
-        _lastIndex = lastIndex;
-
-        _entryMask = newMask;
-        _entries = newEntries;
-
+        _lastIndex = last;
+        _firstTouched = first;
+        _entryMask = mask;
+        _entries = entries;
         _version++;
     }
 
@@ -881,7 +815,7 @@ public sealed partial class SwiftHashSet<T> : IStateBacked<SwiftArrayState<T>>, 
     {
         if (_ItemCanBeNull && item is null) return -1;
 
-        int hashCode = _comparer.GetHashCode(item) & 0x7FFFFFFF;
+        int hashCode = _comparer.GetHashCode(item) | int.MinValue;
         int entryIndex = hashCode & _entryMask;
 
         int step = 0;
@@ -890,11 +824,10 @@ public sealed partial class SwiftHashSet<T> : IStateBacked<SwiftArrayState<T>>, 
         while ((uint)step < (uint)_entries.Length * 2)
         {
             ref Entry entry = ref _entries[entryIndex];
-            // Stop probing if an unused entry is found (not deleted)
-            if (!entry.IsUsed && entry.HashCode != -1)
+            if (entry.HashCode == hashCode && _comparer.Equals(entry.Value, item))
+                return entryIndex;
+            if (entry.HashCode == 0)
                 return -1;
-            if (entry.IsUsed && entry.HashCode == hashCode && _comparer.Equals(entry.Value, item))
-                return entryIndex; // Match found
 
             // Perform quadratic probing to see if maybe the entry was shifted.
             step++;

@@ -316,6 +316,97 @@ public class SwiftHashSetTests
         Assert.DoesNotContain(1, set);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void Clear_AfterRemovalToEmpty_ResetsAllProbes(bool full, bool reuse)
+    {
+        var set = new SwiftHashSet<int>(8192);
+        Assert.True(set.Add(8191));
+        Assert.True(set.Add(16383)); // Wrap the collision chain through slot zero.
+        Assert.True(set.Remove(8191));
+        Assert.True(set.Remove(16383));
+        if (reuse)
+            Assert.True(set.Add(2));
+        set.Clear(full);
+
+        foreach (var entry in set._entries)
+        {
+            Assert.False(entry.IsUsed);
+            Assert.Equal(0, entry.HashCode);
+        }
+        Assert.True(set.Add(8191));
+        Assert.True(set.Add(16383));
+        Assert.False(set.Add(8191));
+    }
+
+    [Fact]
+    public void HashSignAndReservedValues_PreserveDistinctCollidingKeys()
+    {
+        int[] keys = { 0, int.MinValue, 1, int.MinValue + 1, -1, int.MaxValue };
+        var set = new SwiftHashSet<int>(8192);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            foreach (int key in keys)
+                Assert.True(set.Add(key));
+            Assert.True(set.Remove(0));
+            Assert.True(set.Remove(1));
+            Assert.True(set.Remove(-1));
+            Assert.False(set.Add(int.MaxValue));
+            Assert.Equal(int.MinValue, set[int.MinValue]);
+            Assert.Equal(int.MinValue + 1, set[int.MinValue + 1]);
+            Assert.Equal(3, set.Count);
+            set.Clear();
+        }
+    }
+
+    [Fact]
+    public void Clear_ReusedCollisionSlotsAndRebuiltTables_ReleaseReferences()
+    {
+        var comparer = EqualityComparer<string>.Create((x, y) => x == y, _ => 8191);
+        var set = new SwiftHashSet<string>(8192, comparer);
+        for (int pass = 0; pass < 3; pass++)
+        {
+            set.Add("left");
+            set.Add("middle");
+            set.Add("right");
+            Assert.True(set.Remove("middle"));
+            Assert.True(set.Add("replacement"));
+            Assert.True(set.Remove("left"));
+            Assert.False(set.Add("right"));
+            if (pass == 1)
+                set.EnsureCapacity(16384);
+            if (pass == 2)
+                set.SetComparer(StringComparer.Ordinal);
+
+            set.Clear();
+            foreach (var entry in set._entries)
+                Assert.Null(entry.Value);
+            Assert.Empty(set);
+        }
+    }
+
+    [Fact]
+    public void Clear_AfterRestoreTrimAndGrowth_ReusesOnlyCurrentTable()
+    {
+        var original = new SwiftHashSet<int>();
+        for (int i = 0; i < 16; i++)
+            original.Add(i);
+        var set = JsonSerializer.Deserialize<SwiftHashSet<int>>(JsonSerializer.Serialize(original));
+        for (int i = 0; i < 15; i++)
+            Assert.True(set.Remove(i));
+        set.Clear();
+        Assert.True(set.Add(15));
+        set.EnsureCapacity(8192);
+        set.TrimExcess();
+        set.EnsureCapacity(8192);
+        set.Clear();
+        Assert.True(set.Add(15));
+        Assert.Single(set);
+    }
+
     [Fact]
     public void Clear_ResetsTombstones_ForReuse()
     {
@@ -329,7 +420,7 @@ public class SwiftHashSetTests
         foreach (var entry in set._entries)
         {
             Assert.False(entry.IsUsed);
-            Assert.NotEqual(-1, entry.HashCode);
+            Assert.Equal(0, entry.HashCode);
         }
     }
 
