@@ -63,6 +63,7 @@ Compiled projects:
 | FixedMathSharp companion | `src/SwiftCollections.FixedMathSharp/SwiftCollections.FixedMathSharp.csproj`               | `netstandard2.1;net10.0` |
 | Core unit tests          | `tests/SwiftCollections.Tests/SwiftCollections.Tests.csproj`                               | `net10.0`                |
 | FixedMathSharp tests     | `tests/SwiftCollections.FixedMathSharp.Tests/SwiftCollections.FixedMathSharp.Tests.csproj` | `net10.0`                |
+| NativeAOT consumer       | `tests/Consumers/NativeAot/NativeAot.csproj`                                               | `net10.0`                |
 | Benchmarks               | `tests/SwiftCollections.Benchmarks/SwiftCollections.Benchmarks.csproj`                     | `net10.0`                |
 
 Keep these aligned whenever behavior, public API, package variants, or workflow
@@ -256,9 +257,9 @@ C# 14 is the default language version; runtime projects override it to C# 11 for
 - Library and tests use file-scoped namespaces.
 - `ImplicitUsings` is disabled. Add explicit `using` directives.
 - Nullable settings differ by project:
-  - `src/SwiftCollections` has nullable enabled.
-  - `src/SwiftCollections.FixedMathSharp`, tests, and benchmarks have nullable
-    disabled.
+  - `src/SwiftCollections` and the NativeAOT consumer have nullable enabled.
+  - `src/SwiftCollections.FixedMathSharp`, unit tests, and benchmarks have
+    nullable disabled.
   - Do not introduce broad nullable churn outside the touched area.
 - Every authored public/protected API needs a concise XML summary and applicable
   parameter, type-parameter, return and property-value contracts. Document
@@ -373,7 +374,10 @@ assembly identities; CI sets it to false in package mode. See
 
 - `build-and-test.yml` runs `Release` and `ReleaseLean` on Ubuntu and Windows,
   collecting and enforcing full coverage for both runtime assemblies in each
-  lane.
+  lane. Run the [NativeAOT checks](CONTRIBUTING.md#check-nativeaot) in both
+  profiles for persistence, pool, spatial query or dependency changes. Keep the
+  companion reference scoped to native publishing so the managed core tests can
+  still run independently.
 - `coverage.yml` publishes one GitHub Pages site after a successful `main` push:
   DocFX at the root, both runtime assemblies under `/api`, and the runtime
   coverage report under `/coverage`.

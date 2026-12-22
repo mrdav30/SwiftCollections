@@ -111,7 +111,11 @@ jobs:
             throw 'SwiftCollections emitted trimming or NativeAOT warnings.'
           }
 
-          foreach ($operation in 'save', 'load', 'pools') {
+          $operations = @('save', 'load', 'pools')
+          if ('${{ matrix.configuration }}' -eq 'Release') {
+            $operations += @('binary-load', 'binary-save', 'record-load', 'record-save')
+          }
+          foreach ($operation in $operations) {
             & $app $operation
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }

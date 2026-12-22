@@ -2,6 +2,11 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Chronicler.Serialization;
+#if NATIVEAOT
+using FixedMathSharp;
+using SwiftCollections.Query;
+#endif
 using SwiftCollections.Lazy;
 using SwiftCollections.Pool;
 using SwiftCollections.Serialization;
@@ -22,10 +27,29 @@ internal static partial class Program
             return;
         }
 
+#if NATIVEAOT && !SWIFTCOLLECTIONS_DISABLE_MEMORYPACK
+        if (args is ["binary-save" or "binary-load" or "record-save" or "record-load"])
+        {
+            bool save = args[0] is "binary-save" or "record-save";
+            bool record = args[0] is "record-save" or "record-load";
+            CheckFixedLists(save, record);
+            if (!record)
+                CheckBinary(save);
+            Console.WriteLine($"NativeAOT {args[0]} passed.");
+            return;
+        }
+#endif
+
         // Separate processes ensure that saving cannot prime the first read.
+        ReadOnlySpan<byte> keys = """{"State":{"Items":[7,2,17]}}"""u8;
+        ReadOnlySpan<byte> tickets = """{"State":{"DenseValues":[7],"DenseSlots":[1],"SlotGenerations":[2,1],"FreeSlots":[0]}}"""u8;
         ReadOnlySpan<byte> sorted = """{"FormatVersion":1,"Comparers":[{"Role":1,"Id":"lsf.runtime-ordering-default","Version":1,"Config":""}],"State":{"Items":[null,{"Value":1},{"Value":3}]}}"""u8;
         ReadOnlySpan<byte> set = """{"FormatVersion":1,"Comparers":[{"Role":3,"Id":"lsf.string-ordinal-ignore-case","Version":1,"Config":""}],"State":{"Items":["Alpha"]}}"""u8;
         var options = new JsonSerializerOptions();
+        options.Converters.Add(new StateJsonConverter<SwiftList<int>, SwiftArrayState<int>>(
+            static state => new SwiftList<int>(state)));
+        options.Converters.Add(new StateJsonConverter<SwiftDenseTicketMap<int>, SwiftDenseTicketMapState<int>>(
+            static state => new SwiftDenseTicketMap<int>(state)));
         options.Converters.Add(SwiftCollectionJsonConverters.ForSortedList<Rank?>(SwiftComparerRegistry.Empty));
         options.Converters.Add(SwiftCollectionJsonConverters.ForSortedList<Unrelated?>(SwiftComparerRegistry.Empty));
         options.Converters.Add(SwiftCollectionJsonConverters.ForHashSet<string>(SwiftComparerRegistry.Empty));
@@ -34,6 +58,10 @@ internal static partial class Program
         switch (args)
         {
             case ["save"]:
+                if (!keys.SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(new SwiftList<int> { 7, 2, 17 }, json.Keys)))
+                    throw new InvalidOperationException("Key list JSON changed.");
+                if (!tickets.SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(CreateTickets(), json.Tickets)))
+                    throw new InvalidOperationException("Ticket map JSON changed.");
                 var ranks = new SwiftSortedList<Rank?> { new Rank(3), null, new Rank(1) };
                 var names = new SwiftHashSet<string>(StringComparer.OrdinalIgnoreCase) { "Alpha" };
                 if (!sorted.SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(ranks, json.Ranks)) ||
@@ -48,13 +76,18 @@ internal static partial class Program
                 break;
 
             case ["load"]:
+                var restoredKeys = JsonSerializer.Deserialize(keys, json.Keys)!;
+                if (restoredKeys is not [7, 2, 17])
+                    throw new InvalidOperationException("Key order changed during restore.");
+#if NATIVEAOT
+                CheckSpatialQueries(restoredKeys);
+#endif
+                CheckTickets(JsonSerializer.Deserialize(tickets, json.Tickets)!);
                 var restored = JsonSerializer.Deserialize(sorted, json.Ranks)!;
                 restored.Add(new Rank(2));
                 if (restored is not [null, { Value: 1 }, { Value: 2 }, { Value: 3 }])
                     throw new InvalidOperationException("Nullable ordering did not survive insertion.");
-                var lookup = JsonSerializer.Deserialize(set, json.Names)!;
-                if (!lookup.Contains("ALPHA") || lookup.Add("alpha") || !lookup.Add("Beta") || lookup.Count != 2)
-                    throw new InvalidOperationException("Set equality did not survive restore.");
+                CheckNames(JsonSerializer.Deserialize(set, json.Names)!);
 
                 // Direct reads can also start with mutable options and a caller-supplied resolver.
                 var reader = new Utf8JsonReader(set);
@@ -67,7 +100,7 @@ internal static partial class Program
                 break;
 
             default:
-                throw new ArgumentException("Expected save, load or pools.");
+                throw new ArgumentException("Unknown operation.");
         }
 
         try
@@ -78,6 +111,63 @@ internal static partial class Program
         catch (NotSupportedException error) when (error.Message.Contains("Register a closed converter")) { }
         Console.WriteLine($"Reflection-free {args[0]} passed.");
     }
+
+    private static void CheckNames(SwiftHashSet<string> names)
+    {
+        if (!names.TryGetValue("ALPHA", out var original) || original != "Alpha" ||
+            names.Add("alpha") || !names.Add("Beta") || names.Count != 2)
+            throw new InvalidOperationException("Set equality or stored spelling changed during restore.");
+    }
+
+    private static SwiftDenseTicketMap<int> CreateTickets()
+    {
+        var map = new SwiftDenseTicketMap<int>();
+        var removed = map.Add(5);
+        map.Add(7);
+        map.Remove(removed);
+        return map;
+    }
+
+    private static void CheckTickets(SwiftDenseTicketMap<int> map)
+    {
+        var stale = new SwiftTicket(0, 1);
+        var live = new SwiftTicket(1, 1);
+        if (map.Count != 1 || map.IsValid(stale) || !map.TryGet(live, out int value) || value != 7)
+            throw new InvalidOperationException("Ticket identity changed during restore.");
+
+        var next = map.Add(11);
+        if (next != new SwiftTicket(0, 2) || map.IsValid(stale) ||
+            map.Count != 2 || map.GetTicketAt(0) != live || map.GetTicketAt(1) != next ||
+            !map.TryGet(next, out value) || value != 11 || !map.TryGet(live, out value) || value != 7)
+            throw new InvalidOperationException("Ticket reuse lost a value or revived a stale handle.");
+    }
+
+#if NATIVEAOT
+    private static void CheckSpatialQueries(SwiftList<int> keys)
+    {
+        var xy = new SwiftFixedSpatialHash2D<int>(1, Fixed64.One);
+        var xyz = new SwiftFixedSpatialHash<int>(1, Fixed64.One);
+        var area = new FixedBoundVolume2D(new Vector2d(-1, -1), new Vector2d(1, 1));
+        var volume = new FixedBoundVolume(new Vector3d(-1, -1, -1), new Vector3d(1, 1, 1));
+        foreach (int key in keys)
+            if (!xy.Insert(key, area) || !xyz.Insert(key, volume))
+                throw new InvalidOperationException("Spatial insertion failed.");
+
+        // Every key spans multiple cells. Each query must visit it exactly once, in order.
+        var hits = new SwiftList<int>();
+        for (int i = 0; i < 2; i++)
+        {
+            hits.Clear();
+            xy.Query(area, hits);
+            if (hits is not [7, 2, 17])
+                throw new InvalidOperationException("2D query order changed.");
+            hits.Clear();
+            xyz.Query(volume, hits);
+            if (hits is not [7, 2, 17])
+                throw new InvalidOperationException("3D query order changed.");
+        }
+    }
+#endif
 
     private static void CheckLazyPools()
     {
@@ -111,6 +201,10 @@ internal static partial class Program
     }
 
     [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(SwiftList<int>), TypeInfoPropertyName = "Keys")]
+    [JsonSerializable(typeof(SwiftArrayState<int>))]
+    [JsonSerializable(typeof(SwiftDenseTicketMap<int>), TypeInfoPropertyName = "Tickets")]
+    [JsonSerializable(typeof(SwiftDenseTicketMapState<int>))]
     [JsonSerializable(typeof(SwiftSortedList<Rank?>), TypeInfoPropertyName = "Ranks")]
     [JsonSerializable(typeof(SwiftArrayState<Rank?>))]
     [JsonSerializable(typeof(SwiftSortedList<Unrelated?>), TypeInfoPropertyName = "Unsupported")]

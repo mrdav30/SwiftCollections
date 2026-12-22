@@ -9,11 +9,22 @@
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
     <IsPackable>false</IsPackable>
     <Configurations>Debug;Release;ReleaseLean</Configurations>
+    <DefineConstants Condition="'$(Configuration)' == 'ReleaseLean' Or '$(DisableMemoryPack)' == 'true'">$(DefineConstants);SWIFTCOLLECTIONS_DISABLE_MEMORYPACK</DefineConstants>
+    <DefineConstants Condition="'$(PublishAot)' == 'true'">$(DefineConstants);NATIVEAOT</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../src/SwiftCollections/SwiftCollections.csproj">
       <AdditionalProperties Condition="'$(UseLocalLsfStack)' == 'true'">Configuration=$(Configuration);$(LocalLsfSwiftCollectionsProperties)</AdditionalProperties>
     </ProjectReference>
+  </ItemGroup>
+  <!-- The core test suite also launches the managed JSON consumer without the companion. -->
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <ProjectReference Include="../../../src/SwiftCollections.FixedMathSharp/SwiftCollections.FixedMathSharp.csproj">
+      <AdditionalProperties Condition="'$(UseLocalLsfStack)' == 'true'">Configuration=$(Configuration);$(LocalLsfSwiftCollectionsProperties)</AdditionalProperties>
+    </ProjectReference>
+    <ProjectReference Include="../../../../FixedMathSharp/src/FixedMathSharp/FixedMathSharp.csproj"
+                      Condition="'$(UseLocalLsfStack)' == 'true'"
+                      AdditionalProperties="Configuration=$(Configuration);$(LocalLsfFixedMathSharpProperties)" />
   </ItemGroup>
   <ItemGroup Condition="'$(UseLocalLsfStack)' == 'true'">
     <ProjectReference Include="../../../../Chronicler/src/Chronicler/Chronicler.csproj"

@@ -57,6 +57,34 @@ Add focused tests for uncovered reachable paths and remove proven unreachable
 branches. See the [complexity register](docs/complexity-exceptions.md) for
 methods that merit a separate complexity review.
 
+## Check NativeAOT
+
+The core suite starts the [managed consumer](tests/Consumers/NativeAot) with
+dynamic code and JSON reflection disabled. Publishing with a runtime identifier
+adds the FixedMathSharp companion. Both native profiles check JSON bytes,
+comparer behavior, ticket reuse, lazy pools and repeated 2D and 3D queries using
+the restored key order.
+
+Run each operation in its own process so a save cannot prime a load. On Windows
+with published dependencies, use the following commands.
+
+```powershell
+dotnet publish tests/Consumers/NativeAot/NativeAot.csproj -c Release -r win-x64 -p:GeneratePackageOnBuild=false -o artifacts/native
+if ($LASTEXITCODE) { throw "NativeAOT publish failed" }
+foreach ($operation in 'save', 'load', 'pools', 'binary-load', 'binary-save', 'record-load', 'record-save') {
+    ./artifacts/native/NativeAot.exe $operation
+    if ($LASTEXITCODE) { throw "NativeAOT $operation failed" }
+}
+```
+
+Repeat with `ReleaseLean` and only `save`, `load` and `pools`. Standard uses
+[closed MemoryPack registrations](docs/site/guides/serialization-and-diagnostics.md#bootstrap-a-closed-list-on-nativeaot)
+to check frozen collection bytes directly and through Chronicler records. On
+Linux use `linux-x64` and `./artifacts/native/NativeAot`. For sibling sources
+use the same build properties as the
+[build workflow](.github/workflows/build-and-test.yml). It rejects trimming and
+NativeAOT warnings from either SwiftCollections assembly.
+
 <a id="documentation-and-cleanup"></a>
 
 ## Check formatting and documentation
