@@ -63,7 +63,9 @@ The core suite starts the [managed consumer](tests/Consumers/NativeAot) with
 dynamic code and JSON reflection disabled. Publishing with a runtime identifier
 adds the FixedMathSharp companion. Both native profiles check JSON bytes,
 comparer behavior, ticket reuse, lazy pools and repeated 2D and 3D queries using
-the restored key order.
+the restored key order. The `pools` operation also forces garbage collection
+after the array pool rejects zero and negative capacities. The core suite runs
+this check in a separate process to isolate finalizer failures.
 
 Run each operation in its own process so a save cannot prime a load. On Windows
 with published dependencies, use the following commands.

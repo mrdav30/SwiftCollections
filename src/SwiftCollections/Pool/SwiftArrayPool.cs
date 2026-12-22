@@ -214,13 +214,11 @@ public sealed class SwiftArrayPool<T> : IDisposable where T : new()
     #region IDisposable Implementation
 
     /// <summary>
-    /// Releases all resources used by the SwiftArrayPool. It is important to call Dispose() to release pooled
-    /// arrays, preventing potential memory leaks.
+    /// Closes the pool and drops cached arrays without invoking the destroy callback.
     /// </summary>
     /// <remarks>
-    /// Repeated calls do nothing. Clears initialized cached collections and disposes backing pools. Finish
-    /// rentals/leases before disposal; returning to an old disposed pool throws. Shared singleton instances are
-    /// not recreated.
+    /// Finish rentals before disposal. Subsequent rentals and returns throw. Repeated disposal does nothing.
+    /// Disposing the shared instance closes it for all callers.
     /// </remarks>
     public void Dispose()
     {
@@ -230,19 +228,7 @@ public sealed class SwiftArrayPool<T> : IDisposable where T : new()
         foreach (SwiftObjectPool<T[]> pool in _sizePools.Values)
             pool.Dispose();
         _sizePools.Clear();
-
-        // Suppress finalization to prevent unnecessary GC overhead
-        GC.SuppressFinalize(this);
     }
-
-    /// <summary>
-    /// Releases the resources used by the SwiftArrayPool instance.
-    /// </summary>
-    /// <remarks>
-    /// This finalizer ensures that unmanaged resources are released if Dispose was not called explicitly. It is
-    /// recommended to call Dispose to release resources deterministically.
-    /// </remarks>
-    ~SwiftArrayPool() => Dispose();
 
     #endregion
 }

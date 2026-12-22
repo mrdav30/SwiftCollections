@@ -1,10 +1,19 @@
 using System;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
+using SwiftCollections.Tests.Support;
 using Xunit;
 
 namespace SwiftCollections.Pool.Tests
 {
+    [Collection("PoolFinalization")]
     public class SwiftArrayPoolTests
     {
+        // An unhandled finalizer exception must fail only the child process.
+        [Fact]
+        public Task RejectedCapacities_ShouldSurviveFinalization() =>
+            NativeAotConsumer.AssertSuccessAsync("pools");
+
         [Fact]
         public void Rent_ShouldReturnArrayOfSpecifiedSize()
         {
@@ -114,16 +123,29 @@ namespace SwiftCollections.Pool.Tests
         public void Dispose_ShouldClearPoolAndPreventFurtherOperations()
         {
             // Arrange
-            var pool = new SwiftArrayPool<int>();
+            int destroyed = 0;
+            var pool = new SwiftArrayPool<int>(actionOnDestroy: _ => destroyed++);
             var array = pool.Rent(10);
             pool.Release(array);
+            var cached = CacheArray(pool, 3);
 
             // Act
             pool.Dispose();
 
             // Assert
+            GC.Collect();
+            Assert.False(cached.TryGetTarget(out _));
+            Assert.Equal(0, destroyed);
             Assert.Throws<ObjectDisposedException>(() => pool.Rent(10));
             Assert.Throws<ObjectDisposedException>(() => pool.Release(array));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference<int[]> CacheArray(SwiftArrayPool<int> pool, int size)
+        {
+            var array = pool.Rent(size);
+            pool.Release(array);
+            return new WeakReference<int[]>(array);
         }
 
         [Fact]

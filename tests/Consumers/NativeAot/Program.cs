@@ -22,8 +22,12 @@ internal static partial class Program
 
         if (args is ["pools"])
         {
+            RejectArrayPoolCapacity(0);
+            RejectArrayPoolCapacity(-1);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
             CheckLazyPools();
-            Console.WriteLine("Lazy initialization and pool reuse passed.");
+            Console.WriteLine("Array pool validation, lazy initialization and pool reuse passed.");
             return;
         }
 
@@ -168,6 +172,22 @@ internal static partial class Program
         }
     }
 #endif
+
+    // Let the failed construction leave the stack before forcing finalization.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void RejectArrayPoolCapacity(int capacity)
+    {
+        try
+        {
+            _ = new SwiftArrayPool<int>(poolMaxCapacity: capacity);
+        }
+        catch (ArgumentOutOfRangeException ex) when (ex.ParamName == "poolMaxCapacity")
+        {
+            return;
+        }
+
+        throw new InvalidOperationException($"Array pool accepted capacity {capacity}.");
+    }
 
     private static void CheckLazyPools()
     {

@@ -2,14 +2,13 @@ using System;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using SwiftCollections.Serialization;
+using SwiftCollections.Tests.Support;
 #if !SWIFTCOLLECTIONS_DISABLE_MEMORYPACK
 using MemoryPack;
 #endif
@@ -800,20 +799,8 @@ public class SortedListComparerPersistenceTests
     }
 
     [Fact]
-    public async Task Json_ClosedConvertersRestoreWithoutDynamicCodeOrReflection()
-    {
-        // The runtime reads both feature switches when the process starts.
-        var start = new ProcessStartInfo("dotnet")
-        {
-            ArgumentList = { Path.Combine(AppContext.BaseDirectory, "NativeAot.dll"), "load" },
-            RedirectStandardError = true,
-            UseShellExecute = false
-        };
-        using var process = Process.Start(start);
-        string error = await process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
-        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
-        Assert.True(process.ExitCode == 0, error);
-    }
+    public Task Json_ClosedConvertersRestoreWithoutDynamicCodeOrReflection() =>
+        NativeAotConsumer.AssertSuccessAsync("load");
 
     [Fact]
     public void Json_SharedConverterResolvesStatePerOptionsInstance()
