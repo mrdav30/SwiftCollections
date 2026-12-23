@@ -48,10 +48,10 @@ trim/resize patterns are important.
 For deterministic work accounting, `SwiftHashSet<T>.EnumerationSlotCount` bounds
 physical slots visited by a full enumeration, including removed entries.
 Ordinary `Clear()` retains capacity and costs O(k), where k counts distinct
-slots touched since the last clear or table rebuild. Removing a value
-leaves its slot in that count until reset. Sparse clears follow those
-slots directly. Dense clears can zero the array in bulk. For elements
-containing references, `Clear(true)` clears the entire backing array.
+slots touched since the last clear or table rebuild. Removing a value leaves its
+slot in that count until reset. Sparse clears follow those slots directly. Dense
+clears can zero the array in bulk. For elements containing references,
+`Clear(true)` clears the entire backing array.
 
 `SwiftDictionary<TKey, TValue>.LookupProbeLimit` bounds entry probes for one key
 lookup. Sample the bounds from the collection state used by the operation and

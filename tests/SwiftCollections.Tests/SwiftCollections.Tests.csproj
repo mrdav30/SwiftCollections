@@ -48,7 +48,7 @@
 	</ItemGroup>
 
   <ItemGroup Condition="'$(UseLocalLsfStack)' != 'true'">
-    <PackageReference Include="Chronicler.Diagnostics" Version="2.0.1" />
+    <PackageReference Include="Chronicler.Diagnostics" Version="2.1.1" />
   </ItemGroup>
   <ItemGroup Condition="'$(UseLocalLsfStack)' == 'true'">
     <ProjectReference Include="..\..\..\Chronicler\src\Chronicler.Diagnostics\Chronicler.Diagnostics.csproj"

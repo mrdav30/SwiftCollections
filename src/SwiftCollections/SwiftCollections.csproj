@@ -76,12 +76,12 @@
 	<!-- Dependencies and Package References -->
 	<ItemGroup Condition="'$(DisableMemoryPack)' != 'true'">
 		<PackageReference Include="MemoryPack" Version="1.22.0" />
-		<PackageReference Include="Chronicler.Core" Version="2.0.1" Condition="'$(UseLocalLsfStack)' != 'true'" />
+		<PackageReference Include="Chronicler.Core" Version="2.1.1" Condition="'$(UseLocalLsfStack)' != 'true'" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(DisableMemoryPack)' == 'true'">
-		<PackageReference Include="Chronicler.Core.Lean" Version="2.0.1" Condition="'$(UseLocalLsfStack)' != 'true'" />
-		<PackageReference Include="Chronicler.MemoryPackShim" Version="2.0.1" Condition="'$(UseLocalLsfStack)' != 'true'" />
+		<PackageReference Include="Chronicler.Core.Lean" Version="2.1.1" Condition="'$(UseLocalLsfStack)' != 'true'" />
+		<PackageReference Include="Chronicler.MemoryPackShim" Version="2.1.1" Condition="'$(UseLocalLsfStack)' != 'true'" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(UseLocalLsfStack)' == 'true'">
@@ -115,7 +115,7 @@
 
 
 	<ItemGroup Condition="'$(UseLocalLsfStack)' != 'true'">
-		<PackageReference Include="Chronicler.Diagnostics" Version="2.0.1" />
+		<PackageReference Include="Chronicler.Diagnostics" Version="2.1.1" />
 	</ItemGroup>
 	<ItemGroup Condition="'$(UseLocalLsfStack)' == 'true'">
 		<ProjectReference Include="..\..\..\Chronicler\src\Chronicler.Diagnostics\Chronicler.Diagnostics.csproj"

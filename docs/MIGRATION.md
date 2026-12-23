@@ -1,5 +1,43 @@
 # SwiftCollections Migration Guide
 
+## Migrating to v9.1.3
+
+### Match the package profile and rebuild FixedMathSharp callers
+
+Update SwiftCollections and any SwiftCollections.FixedMathSharp companion to
+`9.1.3` in the same profile. Update direct Chronicler references to `2.1.1`.
+Standard uses MemoryPack `1.22.0`. Lean uses the Chronicler shim.
+
+The companion now requires FixedMathSharp `10.0.0`. Rebuild binaries that read
+`Fixed3x3.Identity`, `Fixed3x3.Zero`, `Fixed4x4.Identity`, `Fixed4x4.Zero`,
+`FixedRange.MinRange` or `FixedRange.MaxRange`. Those fields are now properties.
+See the
+[FixedMathSharp migration guide](https://github.com/mrdav30/FixedMathSharp/blob/v10.0.0/docs/MIGRATION.md#migrating-to-v1000).
+
+### Dispose initialized lazy values and finish pool leases
+
+Use `using` or call `Dispose()` on `SwiftLazyDisposable<T>` when you finish
+using its value. Abandoning the wrapper no longer disposes the value. Disposing
+an uninitialized wrapper leaves the value uncreated.
+
+A collection pool's `Get(out value)` lease now keeps the wrapper alive through
+the return attempt. Finish the lease before calling `Flush()` or `Dispose()`.
+For direct rentals, keep the wrapper alive until the return completes. See
+[Pools and observables](site/guides/pools-and-observables.md).
+
+### Register closed converters on NativeAOT
+
+On .NET 10 NativeAOT, `SwiftCollectionJsonConverterFactory` throws
+`NotSupportedException` when dynamic code is unavailable. Register the matching
+converter from `SwiftCollectionJsonConverters` before requesting JSON metadata.
+See the
+[closed converter example](site/guides/serialization-and-diagnostics.md#closed-json-construction-and-generated-metadata).
+
+If you use custom array formatters on any runtime, check a known save against
+the
+[Chronicler upgrade notes](https://github.com/mrdav30/Chronicler/releases/tag/v2.1.1)
+before migrating.
+
 ## Migrating to v9.1.0
 
 ### Match the package profile and rebuild

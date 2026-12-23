@@ -31,7 +31,7 @@ Measurements apply to the recorded workloads and revisions.
 
 | Signal                                                                                                                                                                        | Closed     | Outcome and reopening                                                                                                                                              | Evidence                                                                                                                                       |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| SC-Benchmark-011 · Sparse hash set clearing after large registrations | 2026-12-22 | Bound ordinary clear by touched slots. Reopen on renewed capacity scaling or lookup regressions. | [Verification](#sc-benchmark-011) |
+| SC-Benchmark-011 · Sparse hash set clearing after large registrations                                                                                                         | 2026-12-22 | Bound ordinary clear by touched slots. Reopen on renewed capacity scaling or lookup regressions.                                                                   | [Verification](#sc-benchmark-011)                                                                                                              |
 | <a id="sc-benchmark-010---ordered-slotmap-hole-skipping-in-movement-group-frames"></a>SC-Benchmark-010 · Ordered SlotMap hole-skipping in movement-group frames               | 2026-11-26 | Kept the existing SlotMap traversal after two bounded prefix-skipping prototypes. Reopen with a representative movement-group frame and an attributable saving.    | [Closeout](done/benchmark-signal-closeouts-through-v9.0.1.md#sc-benchmark-010---ordered-slotmap-hole-skipping-in-movement-group-frames)        |
 | <a id="sc-benchmark-009---repeated-dense-slot-position-load-during-ticket-lookup"></a>SC-Benchmark-009 · Repeated dense slot-position load during ticket lookup               | 2026-11-25 | Kept the existing dense-ticket lookup after balanced measurements and a generation-first control. Reopen with a real consumer hit/miss mix and a reproducible win. | [Closeout](done/benchmark-signal-closeouts-through-v9.0.1.md#sc-benchmark-009---repeated-dense-slot-position-load-during-ticket-lookup)        |
 | <a id="sc-benchmark-008---discarded-old-state-snapshots-during-ticket-owner-replacement"></a>SC-Benchmark-008 · Discarded old-state snapshots during ticket-owner replacement | 2026-11-23 | Removed old-state materialization during ticket-owner replacement. Reopen if allocations again vary with old-owner size or wire compatibility regresses.           | [Closeout](done/benchmark-signal-closeouts-through-v9.0.1.md#sc-benchmark-008---discarded-old-state-snapshots-during-ticket-owner-replacement) |
@@ -49,55 +49,52 @@ Measurements apply to the recorded workloads and revisions.
 
 #### SC-Benchmark-011 — Sparse hash set clearing after large registrations
 
-**2026-12-22 · Resolved locally.** Gravitas retained 8,192 slots in
-both its coordinate set and GridForge's voxel set after tracing one
-floor. Each following sphere typically needed just 13 keys. The old
-`SwiftHashSet<T>.Clear()` walked through the highest occupied slot.
-Tracing small objects after a large object repeatedly paid that cost.
+**2026-12-22 · Resolved locally.** Gravitas retained 8,192 slots in both its
+coordinate set and GridForge's voxel set after tracing one floor. Each following
+sphere typically needed just 13 keys. The old `SwiftHashSet<T>.Clear()` walked
+through the highest occupied slot. Tracing small objects after a large object
+repeatedly paid that cost.
 
-The new clear chain covers every touched slot, including deleted
-slots, exactly once. Reuse preserves the link. Growth, trim, comparer
-changes and trusted restoration rebuild it. At or above one live key
-per eight slots, bulk clearing bounds the sequential writes by eight
-slots per live key. Full reference release still covers the array.
-Enumeration and persisted state retain their previous ordering rules.
+The new clear chain covers every touched slot, including deleted slots, exactly
+once. Reuse preserves the link. Growth, trim, comparer changes and trusted
+restoration rebuild it. At or above one live key per eight slots, bulk clearing
+bounds the sequential writes by eight slots per live key. Full reference release
+still covers the array. Enumeration and persisted state retain their previous
+ordering rules.
 
-**Reproduce.** Run `set-clear --filter "*SetClearBenchmarks*"` with
-the Release benchmark DLL. Compare `HashSet<int>` and `SwiftHashSet<int>`
-over the same 13 spread keys, including refill, after both tables have
-been populated. Capacities are requests. The backing lengths can differ.
+**Reproduce.** Run `set-clear --filter "*SetClearBenchmarks*"` with the Release
+benchmark DLL. Compare `HashSet<int>` and `SwiftHashSet<int>` over the same 13
+spread keys, including refill, after both tables have been populated. Capacities
+are requests. The backing lengths can differ.
 
-**Local control.** Windows x64, i7-9700K, SDK 10.0.405, .NET 10.0.16,
-tiering off. The Gravitas source build pinned SwiftCollections `0f3a534`
-with the same hash set sources as `6304b93`, Chronicler `0f0b7e4` and
-FixedMathSharp `d261756`. In a separate paired probe, load baseline,
-patched and system controls in the same process. Reverse order each
-sample. Use two warmups and 21 measured batches per launch, 500
-cycles per batch at 8,192 slots. Three launch medians for clear and
-refill of 13 keys ranged from 6,152.0 to 6,229.6 ns before and 102.0 to
-102.2 ns after, against 452.8 to 455.2 ns for the system set. All three
-allocated zero during the measured loops. The matching 32-slot
-control took 87.9–88.7 ns after versus 71.7–83.3 ns for the system set.
-Other suites were active. Treat these as directional checks.
+**Local control.** Windows x64, i7-9700K, SDK 10.0.405, .NET 10.0.16, tiering
+off. The Gravitas source build pinned SwiftCollections `0f3a534` with the same
+hash set sources as `6304b93`, Chronicler `0f0b7e4` and FixedMathSharp
+`d261756`. In a separate paired probe, load baseline, patched and system
+controls in the same process. Reverse order each sample. Use two warmups and 21
+measured batches per launch, 500 cycles per batch at 8,192 slots. Three launch
+medians for clear and refill of 13 keys ranged from 6,152.0 to 6,229.6 ns before
+and 102.0 to 102.2 ns after, against 452.8 to 455.2 ns for the system set. All
+three allocated zero during the measured loops. The matching 32-slot control
+took 87.9–88.7 ns after versus 71.7–83.3 ns for the system set. Other suites
+were active. Treat these as directional checks.
 
-The first prototype encoded deletion in the link and slowed lookup.
-Using the hash sign for occupancy retained all 31 bucket bits.
-Paired hit, miss and remove/reinsert controls at 13/32, 1,024/2,048
-and 4,096/8,192 keys/slots showed no consistent slowdown in the final
-runs. Test zero, negative and colliding hashes, removal to empty,
-sparse restore and reference release in `SwiftHashSetTests`.
-Reopen if repeated small clears again scale with peak capacity,
-or if a representative consumer shows a lookup or churn regression.
+The first prototype encoded deletion in the link and slowed lookup. Using the
+hash sign for occupancy retained all 31 bucket bits. Paired hit, miss and
+remove/reinsert controls at 13/32, 1,024/2,048 and 4,096/8,192 keys/slots showed
+no consistent slowdown in the final runs. Test zero, negative and colliding
+hashes, removal to empty, sparse restore and reference release in
+`SwiftHashSetTests`. Reopen if repeated small clears again scale with peak
+capacity, or if a representative consumer shows a lookup or churn regression.
 
-**2026-12-22 · Verification.** On SwiftCollections `6304b93`, all
-2,465 core and 100 companion tests passed in Release, and 2,308 and
-100 passed in ReleaseLean. Both coverage gates passed. The new
-remove-to-empty regression first exposed a high tombstone surviving
-a low-slot refill and clear. The maintained benchmark completed all
-six dry cases. The paired timings above came from the separate probe,
-using the fixture's key sequence and the middle sample by elapsed
-time. See the [collection guide](../site/guides/collections.md) for
-the retained-storage contract.
+**2026-12-22 · Verification.** On SwiftCollections `6304b93`, all 2,465 core and
+100 companion tests passed in Release, and 2,308 and 100 passed in ReleaseLean.
+Both coverage gates passed. The new remove-to-empty regression first exposed a
+high tombstone surviving a low-slot refill and clear. The maintained benchmark
+completed all six dry cases. The paired timings above came from the separate
+probe, using the fixture's key sequence and the middle sample by elapsed time.
+See the [collection guide](../site/guides/collections.md) for the
+retained-storage contract.
 
 <a id="bounded-prefix-skipping-prototypes"></a>[Bounded prefix-skipping prototypes](done/benchmark-signal-closeouts-through-v9.0.1.md#bounded-prefix-skipping-prototypes)
 
