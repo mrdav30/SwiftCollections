@@ -11,6 +11,23 @@ namespace SwiftCollections.Query.Tests;
 public class SwiftBVH2DTests
 {
     [Fact]
+    public void OrderedInsertions_KeepSeparatedRunsInSeparateSubtrees()
+    {
+        var tree = new SwiftBVH2D<int>(1);
+        for (int i = 0; i < 128; i++)
+        {
+            var min = new Vector2(3 * i, 0);
+            tree.Insert(i, new BoundVolume2D(min, min + Vector2.One));
+        }
+
+        var left = tree.NodePool[tree.RootNode.LeftChildIndex];
+        var right = tree.NodePool[tree.RootNode.RightChildIndex];
+        Assert.False(left.Bounds.Intersects(right.Bounds));
+        Assert.Equal(127, left.SubtreeSize);
+        Assert.Equal(127, right.SubtreeSize);
+    }
+
+    [Fact]
     public void Query_AfterResultCallbackThrows_DiscardsPendingTraversalAcrossReuse()
     {
         var bvh = new SwiftBVH2D<int>(8);

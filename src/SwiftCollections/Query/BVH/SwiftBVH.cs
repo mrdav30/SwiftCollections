@@ -51,6 +51,7 @@ public class SwiftBVH<TKey, TVolume>
     private readonly SwiftIntStack _freeIndices = new();
 
     private int _rootNodeIndex;
+    private readonly bool _balanceAfterEdit;
 
     #endregion
 
@@ -63,8 +64,16 @@ public class SwiftBVH<TKey, TVolume>
     /// <param name="capacity">The requested initial storage length in nodes, including internal nodes.
     /// Non-positive values normalize to one; growth rounds up. Keep capacities below 2^30 and within available
     /// array memory.</param>
-    public SwiftBVH(int capacity)
+    public SwiftBVH(int capacity) : this(capacity, balanceAfterEdit: false) { }
+
+    /// <summary>Creates a hierarchy with the balancing policy selected by the volume wrapper.</summary>
+    /// <param name="capacity">Initial node capacity, including internal nodes.</param>
+    /// <param name="balanceAfterEdit">When true, choose by spatial cost first and rebalance after each
+    /// insertion or removal. This requires associative and commutative union under BoundsEquals.
+    /// Otherwise prefer the smaller child at a severe size imbalance.</param>
+    protected SwiftBVH(int capacity, bool balanceAfterEdit)
     {
+        _balanceAfterEdit = balanceAfterEdit;
         capacity = SwiftHashTools.NextPowerOfTwo(capacity);
         _nodePool = new SwiftBVHNode<TKey, TVolume>[capacity].Populate(() =>
             new SwiftBVHNode<TKey, TVolume>() { ParentIndex = -1, LeftChildIndex = -1, RightChildIndex = -1 });
@@ -184,37 +193,58 @@ public class SwiftBVH<TKey, TVolume>
         }
 
         int newNodeIndex = AllocateNode(value, bounds, true); // Allocate new node as a leaf
-        _rootNodeIndex = InsertIntoTree(_rootNodeIndex, newNodeIndex);
+        InsertIntoTree(newNodeIndex);
         InsertIntoBuckets(value, newNodeIndex);
         return true;
     }
 
-    /// <summary>
-    /// Inserts a node into the tree while maintaining tree balance.
-    /// Adjusts parent-child relationships as necessary.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private int InsertIntoTree(int parentNodeIndex, int newNodeIndex)
+    private void InsertIntoTree(int newLeaf)
     {
-        if (parentNodeIndex < 0 || !_nodePool[parentNodeIndex].IsAllocated)
-            return newNodeIndex;
+        if (_rootNodeIndex < 0)
+        {
+            _rootNodeIndex = newLeaf;
+            return;
+        }
 
-        if (_nodePool[parentNodeIndex].IsLeaf)
-            return CreateParentForLeaves(parentNodeIndex, newNodeIndex);
+        int leaf = _rootNodeIndex;
+        TVolume bounds = _nodePool[newLeaf].Bounds;
+        // Capture the reusable scratch before allocating the parent, which can
+        // grow the pool. Each pending branch accounts for a distinct sibling.
+        int[] pending = _queryTraversal;
+        int count = 0;
+        while (!_nodePool[leaf].IsLeaf)
+        {
+            ref var parent = ref _nodePool[leaf];
+            int next = ChooseChild(parent.LeftChildIndex, parent.RightChildIndex, bounds);
+            if (_balanceAfterEdit)
+            {
+                // Only a child already at the 2:1 limit can exceed it after one
+                // insertion. For C of N leaves, 3C = 2N becomes the test below
+                // because each full subtree has twice its leaf count minus one
+                // nodes. Exchanging descendants preserves the expanded union.
+                if (3L * _nodePool[next].SubtreeSize == 2L * parent.SubtreeSize - 1)
+                    pending[count++] = leaf;
+                parent.Bounds = parent.Bounds.Union(bounds);
+                parent.SubtreeSize += 2;
+            }
+            leaf = next;
+        }
 
-        InsertIntoBestChild(parentNodeIndex, newNodeIndex);
-        RefreshParentNode(parentNodeIndex);
-        return parentNodeIndex;
+        int previousParent = _nodePool[leaf].ParentIndex;
+        int pair = CreateParentForLeaves(leaf, newLeaf);
+        ReplaceChild(previousParent, leaf, pair);
+        if (!_balanceAfterEdit)
+            RefreshAncestors(previousParent);
+        while (count > 0)
+            BalanceChildren(pending[--count]);
     }
 
     private int CreateParentForLeaves(int existingLeafIndex, int newLeafIndex)
     {
         TVolume combinedBounds = _nodePool[existingLeafIndex].Bounds.Union(_nodePool[newLeafIndex].Bounds);
-        int oldParentIndex = _nodePool[existingLeafIndex].ParentIndex;
         int newParentIndex = AllocateNode(default!, combinedBounds, false);
 
         ref SwiftBVHNode<TKey, TVolume> newParentNode = ref _nodePool[newParentIndex];
-        newParentNode.ParentIndex = oldParentIndex;
         newParentNode.LeftChildIndex = existingLeafIndex;
         newParentNode.RightChildIndex = newLeafIndex;
         newParentNode.SubtreeSize = 1 + _nodePool[existingLeafIndex].SubtreeSize + _nodePool[newLeafIndex].SubtreeSize;
@@ -225,70 +255,68 @@ public class SwiftBVH<TKey, TVolume>
         return newParentIndex;
     }
 
-    private void InsertIntoBestChild(int parentNodeIndex, int newNodeIndex)
+    // Keep the optimized descent loop small when volume costs use wide arithmetic.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int ChooseChild(int left, int right, TVolume bounds)
     {
-        ref SwiftBVHNode<TKey, TVolume> parentNode = ref _nodePool[parentNodeIndex];
-        if (ShouldInsertIntoLeftChild(parentNodeIndex, newNodeIndex))
-            parentNode.LeftChildIndex = InsertIntoTree(parentNode.LeftChildIndex, newNodeIndex);
-        else
-            parentNode.RightChildIndex = InsertIntoTree(parentNode.RightChildIndex, newNodeIndex);
-    }
+        ref var a = ref _nodePool[left];
+        ref var b = ref _nodePool[right];
+        int leftSize = a.SubtreeSize;
+        int rightSize = b.SubtreeSize;
+        if (!_balanceAfterEdit)
+        {
+            if (leftSize > rightSize * 2)
+                return right;
+            if (rightSize > leftSize * 2)
+                return left;
+        }
 
-    private bool ShouldInsertIntoLeftChild(int parentNodeIndex, int newNodeIndex)
-    {
-        SwiftBVHNode<TKey, TVolume> parentNode = _nodePool[parentNodeIndex];
-        SwiftBVHNode<TKey, TVolume> leftChild = _nodePool[parentNode.LeftChildIndex];
-        SwiftBVHNode<TKey, TVolume> rightChild = _nodePool[parentNode.RightChildIndex];
-        int leftSize = GetSubtreeSize(leftChild);
-        int rightSize = GetSubtreeSize(rightChild);
-
-        if (IsSeverelyUnbalanced(leftSize, rightSize))
-            return leftSize <= rightSize;
-
-        return ShouldInsertIntoLowerCostChild(
-            leftChild,
-            rightChild,
-            leftSize,
-            rightSize,
-            _nodePool[newNodeIndex].Bounds);
-    }
-
-    private static bool IsSeverelyUnbalanced(int leftSize, int rightSize)
-    {
-        int maxSize = Math.Max(leftSize, rightSize);
-        int minSize = Math.Min(leftSize, rightSize);
-        return maxSize > minSize * 2;
-    }
-
-    private static bool ShouldInsertIntoLowerCostChild(
-        SwiftBVHNode<TKey, TVolume> leftChild,
-        SwiftBVHNode<TKey, TVolume> rightChild,
-        int leftSize,
-        int rightSize,
-        TVolume newBounds)
-    {
-        long leftCost = leftChild.Bounds.GetCost(newBounds);
-        long rightCost = rightChild.Bounds.GetCost(newBounds);
-
+        long leftCost = a.Bounds.GetCost(bounds);
+        long rightCost = b.Bounds.GetCost(bounds);
         if (leftCost == rightCost)
-            return leftSize <= rightSize;
-
-        return leftCost < rightCost;
+            return leftSize <= rightSize ? left : right;
+        return leftCost < rightCost ? left : right;
     }
 
-    private void RefreshParentNode(int parentNodeIndex)
+    private void RefreshParentNode(int index)
     {
-        ref SwiftBVHNode<TKey, TVolume> parentNode = ref _nodePool[parentNodeIndex];
-        SwiftBVHNode<TKey, TVolume> leftChild = _nodePool[parentNode.LeftChildIndex];
-        SwiftBVHNode<TKey, TVolume> rightChild = _nodePool[parentNode.RightChildIndex];
-
-        parentNode.Bounds = GetCombinedBounds(leftChild, rightChild);
-        parentNode.SubtreeSize = 1 + GetSubtreeSize(leftChild) + GetSubtreeSize(rightChild);
+        ref var parent = ref _nodePool[index];
+        ref var left = ref _nodePool[parent.LeftChildIndex];
+        ref var right = ref _nodePool[parent.RightChildIndex];
+        parent.Bounds = GetCombinedBounds(left, right);
+        parent.SubtreeSize = 1 + left.SubtreeSize + right.SubtreeSize;
     }
 
-    private static int GetSubtreeSize(SwiftBVHNode<TKey, TVolume> node)
+    private void BalanceChildren(int index)
     {
-        return node.SubtreeSize;
+        ref var parent = ref _nodePool[index];
+        int left = parent.LeftChildIndex;
+        int right = parent.RightChildIndex;
+        int leftSize = _nodePool[left].SubtreeSize;
+        int rightSize = _nodePool[right].SubtreeSize;
+
+        // A full subtree with n leaves has 2n - 1 nodes. Keep a 2:1 leaf split
+        // intact, including the only possible shape for three leaves.
+        if (leftSize > 2 * rightSize + 1)
+            PromoteLargerChild(index, left, right);
+        else if (rightSize > 2 * leftSize + 1)
+            PromoteLargerChild(index, right, left);
+    }
+
+    private void PromoteLargerChild(int parent, int heavy, int sibling)
+    {
+        // Keep the parent in place. Exchange the larger grandchild with
+        // the opposite subtree so ordered arrivals stay spatially adjacent.
+        // If the light sibling has L leaves, one edit made the heavy side
+        // 2L+1 or 2L+2. Its smaller half has at least L/2 and at most L+1
+        // leaves, so both new splits are within 2:1.
+        ref var split = ref _nodePool[heavy];
+        int left = split.LeftChildIndex;
+        int right = split.RightChildIndex;
+        int larger = _nodePool[left].SubtreeSize > _nodePool[right].SubtreeSize ? left : right;
+        ReplaceChild(heavy, larger, sibling);
+        ReplaceChild(parent, sibling, larger);
+        RefreshParentNode(heavy);
     }
 
     /// <summary>
@@ -340,8 +368,8 @@ public class SwiftBVH<TKey, TVolume>
         while (parentIndex != -1)
         {
             ref SwiftBVHNode<TKey, TVolume> parent = ref _nodePool[parentIndex];
-            SwiftBVHNode<TKey, TVolume> leftChild = _nodePool[parent.LeftChildIndex];
-            SwiftBVHNode<TKey, TVolume> rightChild = _nodePool[parent.RightChildIndex];
+            ref var leftChild = ref _nodePool[parent.LeftChildIndex];
+            ref var rightChild = ref _nodePool[parent.RightChildIndex];
 
             TVolume newParentBounds = GetCombinedBounds(leftChild, rightChild);
             if (parent.Bounds.BoundsEquals(newParentBounds))
@@ -403,9 +431,8 @@ public class SwiftBVH<TKey, TVolume>
         int parentIndex = _nodePool[nodeIndex].ParentIndex;
 
         int siblingIndex = ReleaseLeafAndParent(nodeIndex, parentIndex, out int grandParentIndex);
-        PromoteSiblingToGrandParent(siblingIndex, parentIndex, grandParentIndex);
-        if (grandParentIndex != -1)
-            RefreshAncestors(grandParentIndex);
+        ReplaceChild(grandParentIndex, parentIndex, siblingIndex);
+        RefreshAncestors(grandParentIndex);
     }
 
     private int ReleaseLeafAndParent(int nodeIndex, int parentIndex, out int grandParentIndex)
@@ -428,27 +455,23 @@ public class SwiftBVH<TKey, TVolume>
         return siblingIndex;
     }
 
-    private void PromoteSiblingToGrandParent(int siblingIndex, int parentIndex, int grandParentIndex)
+    private void ReplaceChild(int parent, int previous, int replacement)
     {
-        _nodePool[siblingIndex].ParentIndex = grandParentIndex;
-
-        if (grandParentIndex == -1)
-        {
-            _rootNodeIndex = siblingIndex;
-            return;
-        }
-
-        ref SwiftBVHNode<TKey, TVolume> grandParent = ref _nodePool[grandParentIndex];
-        if (grandParent.LeftChildIndex == parentIndex)
-            grandParent.LeftChildIndex = siblingIndex;
+        _nodePool[replacement].ParentIndex = parent;
+        if (parent == -1)
+            _rootNodeIndex = replacement;
+        else if (_nodePool[parent].LeftChildIndex == previous)
+            _nodePool[parent].LeftChildIndex = replacement;
         else
-            grandParent.RightChildIndex = siblingIndex;
+            _nodePool[parent].RightChildIndex = replacement;
     }
 
     private void RefreshAncestors(int current)
     {
         while (current != -1)
         {
+            if (_balanceAfterEdit)
+                BalanceChildren(current);
             RefreshParentNode(current);
             current = _nodePool[current].ParentIndex;
         }
@@ -512,10 +535,9 @@ public class SwiftBVH<TKey, TVolume>
 
     /// <summary>
     /// Gets the combined bounding volume of two child nodes.
-    /// Handles cases where one or both children are missing.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static TVolume GetCombinedBounds(SwiftBVHNode<TKey, TVolume> leftChild, SwiftBVHNode<TKey, TVolume> rightChild)
+    private static TVolume GetCombinedBounds(in SwiftBVHNode<TKey, TVolume> leftChild, in SwiftBVHNode<TKey, TVolume> rightChild)
     {
         return leftChild.Bounds.Union(rightChild.Bounds);
     }

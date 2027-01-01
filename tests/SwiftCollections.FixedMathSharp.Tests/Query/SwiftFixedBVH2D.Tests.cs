@@ -8,6 +8,70 @@ namespace SwiftCollections.Query.Tests;
 public class SwiftFixedBVH2DTests
 {
     [Fact]
+    public void PlanarBalance_PreservesBoundsAndOwnershipThroughGrowthAndChurn()
+    {
+        var tree = new SwiftFixedBVH2D<int>(1);
+        for (int id = 0; id < 96; id++)
+        {
+            tree.Insert(id, Box(id * 3, 0, id * 3 + 1, 1));
+            CheckTree();
+        }
+
+        // Remove from one end, then reuse the freed slots in a distant cluster.
+        for (int id = 0; id < 80; id++)
+        {
+            Assert.True(tree.Remove(id));
+            CheckTree();
+        }
+        for (int id = 79; id >= 0; id--)
+        {
+            tree.Insert(id, Box(-id, -1, 1 - id, 0));
+            CheckTree();
+        }
+
+        var hits = new SwiftList<int>(tree.Count);
+        var region = Box(-5, 0, -3, 1);
+        tree.Query(region, hits);
+        var bounded = new SwiftList<int>(tree.Count);
+        Assert.True(tree.TryQuery(region, bounded, new int[tree.Count]));
+        Assert.Equal<int>(hits, bounded);
+        hits.SortInPlace();
+        Assert.Equal(new[] { 3, 4, 5, 6 }, hits);
+
+        // The last insertion crosses the 2:1 limit at two ancestors on
+        // the same path. Repair the lower split before its parent.
+        tree.Clear();
+        foreach (int x in new[] { 0, 100, 200, 10, 210, 20, 110, 220, 230, 240 })
+        {
+            tree.Insert(x, Box(x, 0, x + 1, 1));
+            CheckTree();
+        }
+
+        void CheckTree() => Assert.Equal(tree.Count, Visit(tree.RootNodeIndex, -1));
+
+        int Visit(int index, int parent)
+        {
+            var node = tree.NodePool[index];
+            Assert.True(node.IsAllocated);
+            Assert.Equal(parent, node.ParentIndex);
+            if (node.IsLeaf)
+            {
+                Assert.Equal(index, tree.FindEntry(node.Value));
+                Assert.Equal(1, node.SubtreeSize);
+                return 1;
+            }
+
+            int left = Visit(node.LeftChildIndex, index);
+            int right = Visit(node.RightChildIndex, index);
+            Assert.True(Math.Max(left, right) <= 2 * Math.Min(left, right));
+            Assert.Equal(2 * (left + right) - 1, node.SubtreeSize);
+            Assert.Equal(tree.NodePool[node.LeftChildIndex].Bounds.Union(
+                tree.NodePool[node.RightChildIndex].Bounds), node.Bounds);
+            return left + right;
+        }
+    }
+
+    [Fact]
     public void PublicLifecycle_UpsertsMovesRemovesAndReuses()
     {
         var bvh = new SwiftFixedBVH2D<int>(1);
@@ -135,17 +199,20 @@ public class SwiftFixedBVH2DTests
         const int count = 128;
         var bounds = new FixedBoundVolume2D[count];
         var wrapper = new SwiftFixedBVH2D<int>(1);
+        var twin = new SwiftFixedBVH2D<int>(1);
         var generic = new SwiftBVH<int, FixedBoundVolume2D>(1);
         for (int i = 0; i < count; i++)
         {
             bounds[i] = Box(i % 16 * 3 - 24, i / 16 * 3 - 12, i % 16 * 3 - 23, i / 16 * 3 - 11);
             wrapper.Insert(i, bounds[i]);
+            twin.Insert(i, bounds[i]);
             generic.Insert(i, bounds[i]);
         }
         for (int i = 0; i < count / 4; i++)
         {
             bounds[i] = Box(i % 8 - 4, i % 5 - 2, i % 8 + 2, i % 5 + 4);
             wrapper.UpdateEntryBounds(i, bounds[i]);
+            twin.UpdateEntryBounds(i, bounds[i]);
             generic.UpdateEntryBounds(i, bounds[i]);
         }
         for (int q = 0; q < 32; q++)
@@ -154,7 +221,7 @@ public class SwiftFixedBVH2DTests
             var actual = new List<int>();
             var repeated = new List<int>();
             wrapper.Query(query, actual);
-            generic.Query(query, repeated);
+            twin.Query(query, repeated);
             Assert.Equal(actual, repeated);
             var expected = new List<int>();
             for (int i = 0; i < count; i++)
@@ -165,6 +232,12 @@ public class SwiftFixedBVH2DTests
             }
             actual.Sort();
             Assert.Equal(expected, actual);
+
+            // The default generic policy can visit the same leaves in another order.
+            var genericHits = new List<int>();
+            generic.Query(query, genericHits);
+            genericHits.Sort();
+            Assert.Equal(expected, genericHits);
         }
     }
 

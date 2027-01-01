@@ -10,6 +10,26 @@ namespace SwiftCollections.Query.Tests
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
+        public void Insert_SpatialTreesStillPreferTheSmallerSubtreeAtSevereImbalance(bool wrapper)
+        {
+            SwiftBVH<int, FixedBoundVolume> tree = wrapper
+                ? new SwiftFixedBVH<int>(1)
+                : new SwiftBVH<int, FixedBoundVolume>(1);
+            for (int i = 0; i < 4; i++)
+            {
+                var min = new Vector3d(i * 3, 0, 0);
+                tree.Insert(i, new FixedBoundVolume(min, min + new Vector3d(1, 1, 1)));
+            }
+
+            // The fourth box is closest to box 2, but its subtree already owns
+            // three nodes. The default policy pairs the new box with box 0.
+            Assert.Equal(tree.NodePool[tree.FindEntry(0)].ParentIndex,
+                tree.NodePool[tree.FindEntry(3)].ParentIndex);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
         public void KeyPolicy_FixedVolumeDuplicateUpdatesOneLeaf(bool wrapper)
         {
             SwiftBVH<int, FixedBoundVolume> bvh = wrapper

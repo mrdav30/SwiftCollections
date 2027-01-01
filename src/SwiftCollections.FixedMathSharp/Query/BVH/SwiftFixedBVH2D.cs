@@ -15,6 +15,8 @@ namespace SwiftCollections.Query;
 /// inputs, mutation history and deterministic key behavior; no cross-backend or persisted order is promised.
 /// Synchronize access externally and do not reenter the index from key or result callbacks. Borrowed NodePool
 /// arrays can be replaced by growth, node indices can be reused, and callers must not modify indexed nodes.
+/// Insertion follows spatial cost first. Insertion and removal rebalance
+/// siblings by leaf count, so edits can change the order of existing results.
 /// </remarks>
 public class SwiftFixedBVH2D<TKey> : SwiftBVH<TKey, FixedBoundVolume2D>
     where TKey : notnull
@@ -22,7 +24,7 @@ public class SwiftFixedBVH2D<TKey> : SwiftBVH<TKey, FixedBoundVolume2D>
     /// <summary>Creates an empty hierarchy with the requested initial node capacity.</summary>
     /// <param name="capacity">Initial node slots, including internal nodes. Nonpositive requests normalize to
     /// one; growth rounds up. Keep capacities below 2^30 and within available array memory.</param>
-    public SwiftFixedBVH2D(int capacity) : base(capacity)
+    public SwiftFixedBVH2D(int capacity) : base(capacity, balanceAfterEdit: true)
     {
     }
 }

@@ -103,6 +103,22 @@ do not modify indexed nodes. Identical fixed inputs, deterministic key behavior
 and mutation history determine query order. There is no cross-backend,
 cross-dimension or persisted-topology order guarantee.
 
+Both planar wrappers descend by the least increase in area and favor the
+smaller subtree on a tie. Insertion expands bounds on the way down and
+reuses traversal storage to remember splits at risk. After insertion or
+removal each parent keeps at most twice as many leaves on one side as
+on the other. A local exchange
+restores that bound without rebuilding the tree. This keeps long rows of
+nearby rectangles together during ordered insertion. Moving a key refits
+its bounds without rearranging its neighbors. Overlap can still force a
+query to visit the whole tree.
+
+The one-argument generic constructor and 3D wrappers retain their
+size-first choice at a severe imbalance. A generic tree over the same
+rectangles can therefore enumerate the same keys in a different order.
+Sort accepted hits by an application-defined total order when order
+affects the simulation.
+
 ## 2D spatial hash queries
 
 Use `SwiftSpatialHash2D<TKey>` when planar objects have mostly similar sizes and

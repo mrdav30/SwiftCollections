@@ -17,7 +17,7 @@ families by default. For a scoped build, pass the family and stable version
 explicitly.
 
 ```powershell
-./.assets/scripts/set-version-and-build.ps1 -PackageFamily SwiftCollections.FixedMathSharp -Version 9.1.0
+./.assets/scripts/set-version-and-build.ps1 -PackageFamily SwiftCollections -Version 9.1.0
 ```
 
 The helper writes eight ZIPs to `artifacts/releases` for a full build or four
@@ -45,6 +45,11 @@ builds and tests against the matching published core at
 Update the minimum when the companion requires a newer core and publish both
 core profiles first. The v9.1.0 companion requires core 9.1.0 because the old
 core calls a guard removed by Chronicler.Diagnostics 2.0.0.
+
+The planar BVH wrappers now select their balancing policy through a protected
+core constructor introduced after 9.1.0. Publish the core and companion together
+for this change. Before the next scoped companion build, set the minimum for
+both profiles to a published core that includes that constructor.
 
 ## Branch-specific CI dependencies
 

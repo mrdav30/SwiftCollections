@@ -6,7 +6,7 @@ the [issue tracker](issue-tracker.md).
 
 ## Intake Rules
 
-- Assign the next unused `SC-Benchmark-NNN` ID. Next is `SC-Benchmark-012`.
+- Assign the next unused `SC-Benchmark-NNN` ID. Next is `SC-Benchmark-013`.
 - Start from a measurement or repeatable harness failure. Record the source and
   dependency revisions, profile, runtime/SDK, host, exact command and inputs,
   and the baseline and observed values with units.
@@ -21,7 +21,71 @@ the [issue tracker](issue-tracker.md).
 
 List highest impact first. Break ties by strength of evidence and then age.
 
-None.
+<a id="sc-benchmark-012"></a>
+
+#### SC-Benchmark-012 — Ordered planar BVH insertion and traversal
+
+**2026-12-31.** Gravitas melee targeting on `b8067cd0` exposed overlapping
+subtrees after inserting two ordered fronts. Moving the balancing decision
+after geometry selection on planar wrappers reduced traversal from 826,774
+to 107,464 node visits for 1,024 projected circle requests. Retain 7,644
+filtered candidates and 2,556 ordered hits. The generic and 3D policy stays
+unchanged.
+
+**Reproduce.** Compare core and fixed companion on `a2e6b27f` with the
+planar balancing change, FixedMathSharp `d35a8113` and Chronicler `9cf9296f`.
+Use Windows x64, i7-9700K, SDK 10.0.405, runtime 10.0.16, a disposable
+net10.0 Release driver and four alternating process pairs. Replace the
+entry point of a disposable Gravitas benchmark build with the probe
+below and run `dotnet Gravitas.Benchmarks.dll`.
+Use precomputed unit squares centered at (i % width, i / width), integer
+division, width N / 4 for the front and √N for the grid. For each N of
+1,024 and 4,096 use a `SwiftFixedBVH2D<int>` with 2N + 4 slots and a
+`SwiftList<int>` with N + 2 slots. Clear before each of seven iterations.
+
+1. Time inserting all keys in increasing order.
+2. Time the first 1,024 center queries with half extents 13/8, clearing
+   the list and accumulating each returned key plus one.
+3. Time refitting all squares by (+½, +½). Record thread allocation across
+   all three operations. Keep the last three iterations.
+
+**Revision.** Walking all parents after insertion raised the default
+JIT cost of 4,096 random inserts from 0.987 to 1.664 ms. The current
+version expands each ancestor while descending. It records only the
+branches where the chosen child already has two thirds of the leaves.
+Repair those branches from the bottom up after adding the new leaf.
+Keep child selection separate from the descent loop. In an isolated
+screen this reduced random insertion from 1.248 to 0.990 ms. Simpler
+cost comparisons alone did little. FixedMathSharp union and component
+selection experiments yielded mixed additional gains and were discarded.
+
+**Recheck.** With default JIT, repeat the entire sequence four times per
+process. Report the median of four process medians on the last sequence.
+Include a line (width N), random integer centers (seed 817 per case,
+two calls to `Random.Next(256)` per square), and piles (grid coordinates
+modulo 8). All query checksums matched and timed work allocated zero
+managed bytes. Visits count a separate traversal after refitting.
+
+| Input | Build ms | 1,024 queries ms | Refit ms | Post-move node visits |
+| --- | ---: | ---: | ---: | ---: |
+| 1,024 front | 0.169 → 0.175 | 3.535 → 0.484 | 0.037 → 0.037 | 874,084 → 74,138 |
+| 1,024 grid | 0.176 → 0.191 | 4.216 → 0.601 | 0.064 → 0.046 | 584,744 → 94,296 |
+| 1,024 line | 0.161 → 0.174 | 4.186 → 0.133 | 0.025 → 0.023 | 1,235,046 → 27,582 |
+| 1,024 random | 0.197 → 0.201 | 0.798 → 0.369 | 0.086 → 0.090 | 101,860 → 49,686 |
+| 1,024 piles | 0.193 → 0.190 | 5.255 → 2.619 | 0.071 → 0.049 | 798,720 → 466,528 |
+| 4,096 front | 0.780 → 0.822 | 14.082 → 0.442 | 0.147 → 0.127 | 3,427,184 → 57,356 |
+| 4,096 grid | 0.845 → 0.792 | 15.525 → 0.583 | 0.262 → 0.117 | 1,924,640 → 91,674 |
+| 4,096 line | 0.767 → 0.772 | 15.561 → 0.149 | 0.108 → 0.095 | 3,852,946 → 31,698 |
+| 4,096 random | 1.004 → 0.984 | 2.645 → 0.828 | 0.413 → 0.426 | 257,266 → 85,166 |
+| 4,096 piles | 0.935 → 0.805 | 27.831 → 12.945 | 0.300 → 0.192 | 3,024,224 → 1,712,576 |
+
+With tiering disabled for diagnosis, all ten construction medians
+improved across four pairs using one sequence per process. The
+4,096 front took 1.117 → 0.927 ms. The remaining default JIT cost
+is small in the measured query-heavy use. Bulk loads followed by
+few queries can still lose time. Keep the bulk-load signal open for the next
+consumer with a known registration budget. Measure insertion and
+removal separately from first use and refits before further tuning.
 
 ## Resolved Signals
 

@@ -14,7 +14,9 @@ namespace SwiftCollections.Query;
 /// false. Queries append into caller-owned storage; ordering follows topology and mutation history, not key
 /// order. Synchronize all access externally and do not reenter the index from callbacks. Borrowed NodePool
 /// storage can be replaced by growth, and node indices can be reused after mutation. Numerics arithmetic does
-/// not promise cross-platform lockstep determinism. This wrapper uses the existing generic BVH engine unchanged.
+/// not promise cross-platform lockstep determinism.
+/// Insertion follows spatial cost first. Insertion and removal rebalance
+/// siblings by leaf count, so edits can change the order of existing results.
 /// </remarks>
 public class SwiftBVH2D<TKey> : SwiftBVH<TKey, BoundVolume2D>
     where TKey : notnull
@@ -23,5 +25,5 @@ public class SwiftBVH2D<TKey> : SwiftBVH<TKey, BoundVolume2D>
     /// <param name="capacity">Initial node storage, including internal nodes. Nonpositive values normalize to
     /// one and growth rounds up. Keep capacities below 2^30 and within available array memory.</param>
     public SwiftBVH2D(int capacity)
-        : base(capacity) { }
+        : base(capacity, balanceAfterEdit: true) { }
 }
